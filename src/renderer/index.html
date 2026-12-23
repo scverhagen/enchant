@@ -31,8 +31,8 @@
       <section class="view active" id="worldsView">
         <div class="hero">
           <p class="eyebrow">YOUR ITEM POWER-UP STATION</p>
-          <h1>Make Minecraft <em>awesome.</em></h1>
-          <p>Pick a world, choose a player, and give an item amazing powers. Your world is backed up automatically before anything changes.</p>
+          <h1>Enchant your <em>inventory.</em></h1>
+          <p>Close Minecraft, then pick a world. Give a stick Knockback 255 or power up a whole loadout with one backup.</p>
           <div class="hero-actions">
             <button class="primary" id="refreshButton"><span aria-hidden="true">&#8635;</span> Find my worlds</button>
             <button class="secondary" id="browseButton">Choose a world folder</button>
@@ -40,12 +40,12 @@
           <div class="easy-steps" aria-label="Three easy steps">
             <div><span>1</span><strong>Pick a world</strong><small>Choose where you play</small></div>
             <div><span>2</span><strong>Pick a player</strong><small>Find their inventory</small></div>
-            <div><span>3</span><strong>Power up an item</strong><small>Choose a fun superpower</small></div>
+            <div><span>3</span><strong>Choose powers</strong><small>Enchant one item or all of them</small></div>
           </div>
         </div>
         <div class="section-heading">
           <div><p class="eyebrow">YOUR WORLDS</p><h2 id="worldCount">Searching...</h2></div>
-          <div class="platform" id="platformText"></div>
+          <label class="search"><input type="search" id="worldSearch" placeholder="Find a world" aria-label="Find a world" /></label>
         </div>
         <div class="world-grid" id="worldGrid"></div>
         <div class="empty-state" id="worldEmpty" hidden>
@@ -73,13 +73,13 @@
           </div>
           <div class="inventory-header">
             <div>
-              <p class="eyebrow">STEP THREE: CHOOSE AN ITEM</p>
+              <p class="eyebrow">PLAYER INVENTORY</p>
               <div class="player-heading"><h1 id="playerTitle">Select a player</h1><button class="nickname-button" id="nicknameButton" hidden>&#9998; Add nickname</button></div>
               <p class="inventory-subtitle" id="inventorySubtitle">Click any item to see its superpowers.</p>
             </div>
             <div class="inventory-tools">
               <button class="secondary history-button" id="historyButton"><span aria-hidden="true">&#8634;</span> Undo & backups</button>
-              <label class="search item-search"><span aria-hidden="true">&#9906;</span><input id="itemSearch" placeholder="Find an item" aria-label="Search items" /></label>
+              <label class="search item-search"><input type="search" id="itemSearch" placeholder="Find an item or power" aria-label="Search items and powers" /></label>
             </div>
           </div>
           <div class="tabs" id="containerTabs">
@@ -88,6 +88,12 @@
             <button data-container="Armor">Wearing</button>
             <button data-container="Offhand">Other hand</button>
             <button data-container="EnderChestInventory">Ender chest</button>
+          </div>
+          <div id="batchBar" hidden>
+            <label><input type="checkbox" id="selectShown" /> <span id="shownLabel"></span></label>
+            <span id="selectionStatus" role="status"></span>
+            <button class="text-button" id="clearSelection">Clear</button>
+            <button class="primary" id="bulkButton"></button>
           </div>
           <div class="items-grid" id="itemsGrid"></div>
           <div class="empty-state compact" id="itemEmpty">
@@ -101,7 +107,7 @@
       <form method="dialog" id="enchantForm">
         <div class="dialog-head">
           <div class="rune">&#10022;</div>
-          <div><p class="eyebrow">POWER UP ITEM</p><h2 id="dialogItemName">Diamond Sword</h2><small id="dialogItemLocation">Backpack, slot 1</small></div>
+          <div><p class="eyebrow" id="editKind">POWER UP ITEM</p><h2 id="dialogItemName">Diamond Sword</h2><small id="dialogItemLocation">Backpack, slot 1</small></div>
           <button class="icon-button" type="button" data-close-dialog aria-label="Close">&times;</button>
         </div>
 
@@ -111,6 +117,8 @@
         </div>
 
         <section id="quickPowerPanel">
+          <div id="smartPanel" class="preset-preview" hidden><span>✦</span><div><strong>Smart loadout</strong><small>Each item gets a matching quick power. Switch to Manual to give every slot the same enchantment.</small></div></div>
+          <div id="singlePresets">
           <div class="panel-intro"><strong>Choose a superpower</strong><span>We picked powers that work well with this item.</span></div>
           <div class="power-card-grid" id="powerCardGrid"></div>
           <div class="no-powers" id="noPowerPresets" hidden>
@@ -119,6 +127,7 @@
           </div>
           <div class="preset-preview" id="presetPreview" hidden>
             <span id="presetPreviewIcon"></span><div><strong id="presetPreviewName"></strong><small id="presetPreviewDetails"></small></div>
+          </div>
           </div>
         </section>
 
@@ -139,7 +148,11 @@
           <p class="manual-note">Manual enchantments can be added to any item. Minecraft may ignore an enchantment that does not work with that kind of item.</p>
         </section>
 
-        <section class="current-power-section">
+        <section id="batchPreview" hidden>
+          <div class="panel-intro"><strong id="batchSummary" role="status"></strong><span>Stronger powers stay. One backup for the batch.</span></div>
+          <div id="changes" tabindex="0" aria-label="Changes by slot"></div>
+        </section>
+        <section class="current-power-section" id="singleCurrent">
           <div class="current-power-heading"><strong>Powers already on this item</strong><small>Use the &times; to safely remove one</small></div>
           <div class="current-enchants" id="currentEnchants"></div>
         </section>
@@ -178,7 +191,7 @@
         <div class="help-steps">
           <div><span>1</span><p><strong>Close Minecraft and pick a world.</strong><br />We find worlds saved on this computer.</p></div>
           <div><span>2</span><p><strong>Choose a player.</strong><br />Add nicknames if the saved player names look confusing.</p></div>
-          <div><span>3</span><p><strong>Click an item and choose a power.</strong><br />Quick Powers are the easiest choice. Advanced mode lets you experiment.</p></div>
+          <div><span>3</span><p><strong>Click an item or check several slots.</strong><br />Enchant all previews the visible items. Smart loadout matches powers to gear. Manual applies your choice to every selected slot.</p></div>
         </div>
         <div class="parent-note"><span aria-hidden="true">&#128737;</span><p><strong>Built-in safety</strong><br />The app works offline, blocks edits while Minecraft is running, and makes a full backup before each change.</p></div>
         <div class="dialog-actions"><button class="primary" type="button" data-close-dialog>Got it!</button></div>

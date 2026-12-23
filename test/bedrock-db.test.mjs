@@ -5,7 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import { LevelDB } from "@8crafter/leveldb-zlib/node";
 import nbt from "prismarine-nbt";
-import { enchantItem, getInventory, listPlayers, restorePlayerRecord } from "../src/core/bedrock-db.mjs";
+import { enchantBatch, enchantItem, getInventory, listPlayers, restorePlayerRecord } from "../src/core/bedrock-db.mjs";
+import { backupWorld, listBackups } from "../src/core/worlds.mjs";
 
 function playerDocument() {
   return {
@@ -64,4 +65,39 @@ test("edits and restores a player record through a real temporary Bedrock LevelD
   await restorePlayerRecord(world, backup, player.id);
   const [restored] = await getInventory(world, player.id);
   assert.deepEqual(restored.enchantments, []);
+});
+
+test("batch validates the whole selection, commits across containers and restores together", async context => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "enchant-batch-"));
+  context.after(() => fs.rm(root, { recursive: true, force: true }));
+  const world = path.join(root, "world");
+  const doc = playerDocument();
+  doc.value.EnderChestInventory = structuredClone(doc.value.Inventory);
+  const stack = doc.value.EnderChestInventory.value.value[0];
+  stack.Name.value = "minecraft:stick";
+  stack.Count.value = 32;
+  await seedWorld(world, nbt.writeUncompressed(doc, "little"));
+  const [player] = await listPlayers(world);
+  await enchantItem(world, player.id, "Inventory:0", [{ id: 17, level: 300 }]);
+  const before = await getInventory(world, player.id);
+  const upgrade = before.map(item => ({ itemId: item.id, enchantments: [{ id: 12, level: 255 }] }));
+  const save = edits => enchantBatch(world, player.id, before[0].revision, edits);
+  for (const invalid of [
+    [upgrade[0], upgrade[0]],
+    [upgrade[0], { ...upgrade[1], itemId: "Armor:0" }],
+    [upgrade[0], { ...upgrade[1], enchantments: [{ id: 12, level: 32768 }] }],
+    [upgrade[1], { ...upgrade[0], enchantments: [{ id: 17, level: 100 }] }]
+  ]) {
+    await assert.rejects(save(invalid));
+    assert.deepEqual(await getInventory(world, player.id), before);
+  }
+  const backup = await backupWorld(world, { playerId: player.id, action: "Batch" });
+  assert.equal((await save(upgrade)).changed, 2);
+  assert.equal((await listBackups(world)).length, 1);
+  const after = await getInventory(world, player.id);
+  assert.deepEqual(after.map(item => item.enchantments.map(e => e.level)), [[300, 255], [255]]);
+  assert.equal(after[1].count, 32);
+  await assert.rejects(save(upgrade), /changed/);
+  await restorePlayerRecord(world, backup, player.id);
+  assert.deepEqual(await getInventory(world, player.id), before);
 });

@@ -1,4 +1,7 @@
 const api = window.enchantAPI;
+const checked = new Set();
+let shown = [];
+let batch = null;
 const state = {
   worlds: [], enchantments: [], presets: [], world: null, players: [], player: null,
   items: [], backups: [], container: "all", itemQuery: "", playerQuery: "",
@@ -20,10 +23,11 @@ let toastAction = null;
 function escapeHtml(value) {
   const node = document.createElement("div");
   node.textContent = String(value ?? "");
-  return node.innerHTML;
+  return node.innerHTML.replaceAll('"', "&quot;");
 }
 
 function setLoading(active, text = "Reading world...", hint = "This can take a moment for big worlds.") {
+  document.querySelectorAll("main, header, dialog, #toast").forEach(node => { node.inert = active; });
   $("loading").hidden = !active;
   $("loadingText").textContent = text;
   $("loadingHint").textContent = hint;
@@ -32,6 +36,7 @@ function setLoading(active, text = "Reading world...", hint = "This can take a m
 function toast(message, { error = false, actionLabel = "", action = null, duration = 6000 } = {}) {
   clearTimeout(toastTimer);
   const element = $("toast");
+  (document.querySelector("dialog[open]") || document.body).append(element);
   $("toastMessage").textContent = message;
   element.className = `toast show${error ? " error" : ""}`;
   toastAction = action;
@@ -61,11 +66,14 @@ function applyMode() {
 }
 
 function renderWorlds() {
-  $("worldCount").textContent = `${state.worlds.length} world${state.worlds.length === 1 ? "" : "s"} ready to play with`;
+  const query = $("worldSearch").value.trim().toLowerCase();
+  const matches = state.worlds.filter(world => world.name.toLowerCase().includes(query));
+  $("worldCount").textContent = `${matches.length} world${matches.length === 1 ? "" : "s"}${query ? " matching your search" : " on this computer"}`;
   $("worldEmpty").hidden = state.worlds.length > 0;
-  worldGrid.innerHTML = state.worlds.map((world) => `
+  worldGrid.innerHTML = matches.map((world) => `
     <button class="world-card" data-world-id="${world.id}" aria-label="Open ${escapeHtml(world.name)}">
-      <div class="world-art ${world.iconDataUrl ? "" : "no-icon"}" ${world.iconDataUrl ? `style="background-image:url('${world.iconDataUrl}')"` : ""}>
+      <div class="world-art ${world.iconDataUrl ? "" : "no-icon"}">
+        ${world.iconDataUrl ? `<img src="${escapeHtml(world.iconDataUrl)}" alt="">` : ""}
         <span class="edition">${escapeHtml(world.source).toUpperCase()}</span>
       </div>
       <div class="world-info">
@@ -77,6 +85,8 @@ function renderWorlds() {
 }
 
 function showWorlds() {
+  $("toast").className = "toast";
+  toastAction = null;
   state.world = state.player = null;
   worldsView.classList.add("active");
   editorView.classList.remove("active");
@@ -90,6 +100,9 @@ async function openWorld(worldId) {
   try {
     [state.players, state.backups] = await Promise.all([api.listPlayers(worldId), api.listBackups(worldId)]);
     state.player = null;
+    state.playerQuery = $("playerSearch").value = "";
+    $("inventorySubtitle").textContent = "";
+    resetInventory();
     state.items = [];
     worldsView.classList.remove("active");
     editorView.classList.add("active");
@@ -122,40 +135,98 @@ function renderPlayers() {
 async function openPlayer(playerId) {
   const player = state.players.find((entry) => entry.id === playerId);
   if (!player) return;
+  resetInventory();
   state.player = player;
   renderPlayers();
   setLoading(true, `Opening ${player.name}'s items...`, "Checking backpack, armor, hands, and Ender Chest.");
   try {
     state.items = await api.getInventory(state.world.id, playerId);
     $("playerTitle").textContent = player.name;
-    $("inventorySubtitle").textContent = `${state.items.length} item${state.items.length === 1 ? "" : "s"} found. Click one to give it a superpower.`;
+    $("inventorySubtitle").textContent = "Open an item to edit it, or check slots to enchant them together.";
     $("nicknameButton").hidden = false;
     $("nicknameButton").innerHTML = player.alias ? "&#9998; Change nickname" : "&#9998; Add nickname";
     renderItems();
-  } catch (error) { toast(messageOf(error), { error: true }); }
+  } catch (error) {
+    state.player = null;
+    $("playerTitle").textContent = "Choose a player";
+    $("nicknameButton").hidden = true;
+    $("inventorySubtitle").textContent = "";
+    renderPlayers();
+    renderItems();
+    toast(messageOf(error), { error: true });
+  }
   finally { setLoading(false); }
 }
 
+function resetInventory() {
+  checked.clear();
+  state.items = [];
+  state.selectedItem = null;
+  state.itemQuery = $("itemSearch").value = "";
+  state.container = "all";
+  document.querySelectorAll("[data-container]").forEach(button => button.classList.toggle("active", button.dataset.container === "all"));
+}
+
+const icons = { sword: "⚔️", tool: "⛏️", stick: "🪄", axe: "🪓", armor: "🛡️", boots: "🥾",
+  bow: "🏹", crossbow: "🏹", fishing_rod: "🎣", elytra: "🪽", shield: "🛡️", trident: "🔱", shears: "✂️", mace: "🔨" };
+
 function renderItems() {
-  const query = state.itemQuery.toLowerCase();
+  const query = state.itemQuery.trim().toLowerCase();
   const visible = state.items.filter((item) =>
     (state.container === "all" || item.container === state.container) &&
-    `${item.name} ${item.displayName}`.toLowerCase().includes(query));
+    `${item.name} ${item.displayName} ${item.enchantments.map(e => e.name).join(" ")}`.toLowerCase().includes(query));
+  shown = visible;
   $("allCount").textContent = state.items.length;
   $("itemEmpty").style.display = visible.length ? "none" : "block";
   if (!visible.length) {
-    $("itemEmpty").querySelector("h3").textContent = state.player ? "No items match that search" : "Select a player to see their items";
+    $("itemEmpty").querySelector("h3").textContent = !state.player ? "Select a player to see their items" :
+      !state.items.length ? "This player has no items yet" : query ? "No matches here. Try clearing your search." : "No items in this section";
   }
   itemsGrid.innerHTML = visible.map((item) => `
-    <button class="item-card ${item.enchantments.length ? "has-powers" : ""}" data-item-id="${escapeHtml(item.id)}" aria-label="Power up ${escapeHtml(item.displayName)}">
-      <span class="count">&times;${item.count}</span><div class="item-icon">${escapeHtml(item.displayName.slice(0, 1))}</div>
+    <div class="slot">
+    <input type="checkbox" data-check="${item.id}" aria-label="Select ${escapeHtml(item.displayName)}, ${item.containerLabel} slot ${item.slot}">
+    <button class="item-card ${item.enchantments.length ? "has-powers" : ""}" data-item-id="${escapeHtml(item.id)}" aria-label="Power up ${escapeHtml(item.displayName)}, ${item.containerLabel} slot ${item.slot}">
+      <span class="count">${item.count > 1 ? `×${item.count}` : ""}</span><div class="item-icon">${item.categories.map(c => icons[c]).find(Boolean) || escapeHtml(item.displayName.slice(0, 1))}</div>
       ${item.enchantments.length ? `<span class="power-count">${item.enchantments.length} power${item.enchantments.length === 1 ? "" : "s"}</span>` : ""}
       <h3>${escapeHtml(item.displayName)}</h3><small>${escapeHtml(item.containerLabel)} &middot; SLOT ${item.slot}</small>
       <div class="enchants">${item.enchantments.slice(0, 2).map((ench) => `<span class="enchant-chip">${escapeHtml(ench.name)} ${ench.level}</span>`).join("")}</div>
       ${item.presetCount ? '<span class="quick-badge">&#10024; QUICK POWERS</span>' : ""}
-    </button>`).join("");
+    </button></div>`).join("");
+  updateSelection();
   itemsGrid.querySelectorAll("[data-item-id]").forEach((button) => button.addEventListener("click", () => openEnchant(button.dataset.itemId)));
 }
+
+function updateSelection() {
+  const count = shown.filter(item => checked.has(item.id)).length;
+  $("batchBar").hidden = !state.items.length;
+  $("selectShown").disabled = !shown.length;
+  $("selectShown").checked = count > 0 && count === shown.length;
+  $("selectShown").indeterminate = count > 0 && count < shown.length;
+  $("shownLabel").textContent = `Select shown (${shown.length})`;
+  $("clearSelection").hidden = !checked.size;
+  $("selectionStatus").textContent = checked.size ? `${checked.size} selected${checked.size > count ? ` · ${checked.size - count} hidden` : ""}` :
+    `${shown.filter(item => item.enchantments.length).length} enchanted`;
+  $("bulkButton").disabled = !checked.size && !shown.length;
+  $("bulkButton").textContent = checked.size ? `✦ Enchant selected (${checked.size})` :
+    `✦ Enchant ${shown.length === state.items.length ? "all" : "shown"} (${shown.length})`;
+  itemsGrid.querySelectorAll("[data-check]").forEach(box => { box.checked = checked.has(box.dataset.check); });
+}
+
+itemsGrid.addEventListener("change", ({target}) => {
+  if (!target.dataset.check) return;
+  if (target.checked) checked.add(target.dataset.check);
+  else checked.delete(target.dataset.check);
+  updateSelection();
+});
+$("selectShown").onchange = event => {
+  for (const item of shown) {
+    if (event.target.checked) checked.add(item.id);
+    else checked.delete(item.id);
+  }
+  updateSelection();
+};
+$("clearSelection").onclick = () => { checked.clear(); updateSelection(); };
+$("worldSearch").oninput = renderWorlds;
 
 function matchingPresets(item) {
   const categories = new Set(item.categories);
@@ -163,6 +234,7 @@ function matchingPresets(item) {
 }
 
 function setPowerTab(tab) {
+  $("levelInput").disabled = tab !== "custom";
   state.powerTab = tab;
   $("powerTabs").querySelectorAll("button").forEach((button) => button.classList.toggle("active", button.dataset.powerTab === tab));
   $("quickPowerPanel").hidden = tab !== "quick";
@@ -193,12 +265,13 @@ function renderPowerCards() {
 }
 
 function renderCustomOptions() {
-  const recommended = new Set(state.selectedItem.recommendedEnchantmentIds);
+  const recommended = new Set(batch ? [] : state.selectedItem.recommendedEnchantmentIds);
+  $("recommendationText").textContent = batch ? "Applies to every selected slot." : "★ Recommended powers appear first.";
   const ordered = [...state.enchantments].sort((a, b) => Number(recommended.has(b.id)) - Number(recommended.has(a.id)) || a.name.localeCompare(b.name));
   $("enchantmentSelect").innerHTML = ordered.map((enchantment) =>
     `<option value="${enchantment.id}">${recommended.has(enchantment.id) ? "&#9733; " : ""}#${enchantment.id} ${escapeHtml(enchantment.name)}</option>`).join("");
   const preferred = ordered.find((entry) => recommended.has(entry.id)) ?? ordered[0];
-  $("enchantmentSelect").value = String(preferred?.id ?? 12);
+  $("enchantmentSelect").value = String(recommended.size ? preferred.id : 12);
   updateEnchantmentExplanation();
 }
 
@@ -219,7 +292,52 @@ function updateEnchantmentExplanation() {
   normalButton.querySelector("strong").textContent = enchantment.normalMax;
 }
 
+function previewBatch() {
+  const edits = [];
+  const custom = state.powerTab === "custom";
+  const manual = { id: Number($("enchantmentSelect").value), level: Number($("levelInput").value) };
+  const valid = !custom || $("levelInput").validity.valid;
+  $("changes").innerHTML = batch.map(item => {
+    const preset = custom ? null : matchingPresets(item)[0];
+    const powers = custom ? [manual] : preset?.enchantments || [];
+    const current = new Map(item.enchantments.map(e => [e.id, e.level]));
+    const upgrades = powers.filter(e => valid && e.level > (current.get(e.id) ?? 0));
+    if (upgrades.length) edits.push({ itemId: item.id, enchantments: upgrades });
+    const detail = upgrades.map(e => `${enchantmentById(e.id).name} ${current.has(e.id) ? current.get(e.id) + " → " : ""}${e.level}`).join(" · ");
+    return `<div class="change ${upgrades.length ? "" : "skip"}">
+      <div><strong>${escapeHtml(item.displayName)} ×${item.count}</strong><small>${item.containerLabel} · Slot ${item.slot}</small></div>
+      <div>${detail ? `${preset ? `<strong>${escapeHtml(preset.name)}</strong>` : ""}${escapeHtml(detail)}` :
+        !valid ? "Enter a valid level" : powers.length ? "Already equal or stronger" : "Skipped · No matching preset"}</div></div>`;
+  }).join("");
+  $("batchSummary").textContent = valid ? `${edits.length} of ${batch.length} slots will change` : "Enter a whole level from 1 to 32,767";
+  $("saveButton").disabled = !edits.length;
+  $("saveButton").textContent = edits.length ? `Enchant ${edits.length} slot${edits.length === 1 ? "" : "s"}` : "No changes";
+  return edits;
+}
+
+function configureDialog(bulk) {
+  $("singlePresets").hidden = $("singleCurrent").hidden = bulk;
+  $("smartPanel").hidden = $("batchPreview").hidden = !bulk;
+  $("editKind").textContent = bulk ? "BULK ENCHANT" : "POWER UP ITEM";
+  $("powerTabs").firstElementChild.textContent = bulk ? "✦ Smart loadout" : "✨ Quick powers";
+  $("levelInput").value = "255";
+  highlightLevel();
+}
+
+$("bulkButton").onclick = () => {
+  batch = checked.size ? state.items.filter(item => checked.has(item.id)) : [...shown];
+  state.selectedItem = null;
+  configureDialog(true);
+  $("dialogItemName").textContent = `${state.player.name} · ${batch.length} slot${batch.length === 1 ? "" : "s"}`;
+  $("dialogItemLocation").textContent = state.world.name;
+  renderCustomOptions();
+  setPowerTab(state.guidedMode && batch.some(item => item.presetCount) ? "quick" : "custom");
+  enchantDialog.showModal();
+  enchantDialog.scrollTop = $("changes").scrollTop = 0;
+};
+
 function updateSaveButton() {
+  if (batch) return previewBatch();
   const button = $("saveButton");
   const selected = state.presets.find((preset) => preset.id === state.selectedPreset);
   if (state.powerTab === "quick") {
@@ -232,6 +350,8 @@ function updateSaveButton() {
 }
 
 function openEnchant(itemId) {
+  batch = null;
+  configureDialog(false);
   state.selectedItem = state.items.find((item) => item.id === itemId);
   if (!state.selectedItem) return;
   state.powerTab = "quick";
@@ -243,8 +363,9 @@ function openEnchant(itemId) {
   renderPowerCards();
   renderCustomOptions();
   renderCurrentEnchantments();
-  setPowerTab("quick");
+  setPowerTab(state.guidedMode && state.selectedPreset ? "quick" : "custom");
   enchantDialog.showModal();
+  enchantDialog.scrollTop = 0;
 }
 
 function editRequestBase() {
@@ -267,6 +388,26 @@ async function saveEnchant(event) {
   event.preventDefault();
   if (event.submitter?.value === "cancel") {
     enchantDialog.close("cancel");
+    return;
+  }
+  if (batch) {
+    const edits = previewBatch();
+    if (!edits.length) return;
+    setLoading(true, "Backing up your world...");
+    $("saveButton").textContent = "Backing up and saving…";
+    try {
+      const result = await api.enchantBatch({
+        worldId: state.world.id, playerId: state.player.id, playerName: state.player.name,
+        revision: batch[0].revision, edits
+      });
+      enchantDialog.close();
+      batch = null;
+      checked.clear();
+      await openPlayer(state.player.id);
+      toast(`Enchanted ${result.changed} slot${result.changed === 1 ? "" : "s"} for ${state.player?.name || "this player"}.`,
+        { actionLabel: "Undo batch", action: () => undoBackup(result.backupId), duration: 12000 });
+    } catch (error) { toast(messageOf(error), { error: true }); }
+    finally { setLoading(false); if (batch) updateSaveButton(); }
     return;
   }
   let enchantments;
@@ -302,6 +443,7 @@ async function removePower(enchantmentId) {
   setLoading(true, `Removing ${enchantment.name}...`, "Making a safety backup first.");
   try {
     const result = await api.removeEnchantment({ ...editRequestBase(), enchantmentId });
+    enchantDialog.close();
     await reloadCurrentPlayer();
     if (state.selectedItem) renderCurrentEnchantments();
     state.backups = await api.listBackups(state.world.id);
@@ -359,15 +501,17 @@ async function openHistory() {
 }
 
 async function undoBackup(backupId) {
-  setLoading(true, "Undoing that change...", "Your current version is being backed up too.");
+  setLoading(true, "Checking the backup...");
   try {
-    const result = await api.undoBackup(state.world.id, backupId);
+    const backup = (await api.listBackups(state.world.id)).find(entry => entry.id === backupId);
+    if (!backup) throw new Error("This backup is no longer available.");
+    if (!window.confirm(`Restore ${backup.playerName}'s entire player record to ${formatDate(backup.createdAt, true)}? Later progress for this player will be replaced. A new backup will be made first.`)) return;
     historyDialog.close();
+    setLoading(true, "Undoing that change...", "Your current version is being backed up too.");
+    const result = await api.undoBackup(state.world.id, backupId);
     state.backups = await api.listBackups(state.world.id);
-    if (state.player?.id === result.playerId) await reloadCurrentPlayer();
     state.players = await api.listPlayers(state.world.id);
-    state.player = state.players.find((player) => player.id === result.playerId) ?? state.player;
-    renderPlayers();
+    await openPlayer(result.playerId);
     toast(result.message);
   } catch (error) { toast(messageOf(error), { error: true }); }
   finally { setLoading(false); }
@@ -402,15 +546,19 @@ $("containerTabs").querySelectorAll("button").forEach((button) => button.addEven
 }));
 $("powerTabs").querySelectorAll("button").forEach((button) => button.addEventListener("click", () => setPowerTab(button.dataset.powerTab)));
 $("manualFromEmpty").addEventListener("click", () => setPowerTab("custom"));
-$("levelInput").addEventListener("input", () => {
-  $("levelInput").value = Math.min(32767, Math.max(1, Number($("levelInput").value) || 1));
+function highlightLevel() {
   $("levelInput").closest("section")?.querySelectorAll(".level-choices button").forEach((button) => button.classList.toggle("active", Number(button.dataset.level) === Number($("levelInput").value)));
-});
+}
+$("levelInput").addEventListener("input", () => { highlightLevel(); updateSaveButton(); });
 document.querySelectorAll(".level-choices button").forEach((button) => button.addEventListener("click", () => {
   $("levelInput").value = button.dataset.level;
+  updateSaveButton();
   document.querySelectorAll(".level-choices button").forEach((entry) => entry.classList.toggle("active", entry === button));
 }));
-$("enchantmentSelect").addEventListener("change", updateEnchantmentExplanation);
+$("enchantmentSelect").addEventListener("change", () => { updateEnchantmentExplanation(); highlightLevel(); updateSaveButton(); });
+document.querySelectorAll("dialog").forEach(dialog => {
+  dialog.addEventListener("cancel", event => { if (dialog.inert) event.preventDefault(); });
+});
 $("enchantForm").addEventListener("submit", saveEnchant);
 document.querySelectorAll("[data-close-dialog]").forEach((button) => button.addEventListener("click", () => {
   button.closest("dialog")?.close("cancel");
@@ -431,7 +579,6 @@ $("modeToggle").addEventListener("click", async () => {
     state.enchantments = data.enchantments;
     state.presets = data.presets;
     state.guidedMode = data.preferences.guidedMode;
-    $("platformText").textContent = data.platform;
     applyMode();
     renderWorlds();
   } catch (error) { toast(messageOf(error), { error: true }); }

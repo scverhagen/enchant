@@ -44,6 +44,17 @@ The installer and block map are written to `dist/`. Generated artifacts, local p
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the full development and safety workflow.
 
+## Enchant several items
+
+Close Minecraft and select a player. **Enchant all** covers every occupied slot, including armor, the offhand and the Ender chest. Search or choose a tab to narrow the list. **Enchant shown** uses the filtered list. Checking boxes overrides the filter and keeps selections across tabs until you clear them.
+
+- **Smart loadout** previews a matching quick power per item. Slots without a preset are skipped.
+- **Manual enchantment** applies one power and level to every selected stack, including sticks. Bedrock may ignore effects on incompatible items.
+
+Review the slot list before saving. Both modes keep stronger powers and unrelated enchantments. One backup covers the entire batch. Undo restores the whole player record, including other progress since the backup.
+
+Run `pnpm test:ui` to exercise the interface with synthetic items in a hidden window.
+
 ## GitHub automation
 
 - **CI** runs on every pull request and push to `main` or `master`. A Windows runner performs syntax checks, executes the full test suite (including the temporary Bedrock LevelDB integration test), builds the NSIS installer, and uploads it with a SHA-256 manifest as a 14-day workflow artifact.

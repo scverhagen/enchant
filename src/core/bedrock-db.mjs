@@ -1,6 +1,8 @@
 import { LevelDB } from "@8crafter/leveldb-zlib/node";
 import nbt from "prismarine-nbt";
 import path from "node:path";
+import { createHash } from "node:crypto";
+import { ENCHANTMENT_NAMES } from "./enchantments.mjs";
 import { listItems, playerDisplayName, applyEnchantments, removeEnchantment as removeEnchantmentFromDocument } from "./nbt-items.mjs";
 
 function isPlayerKey(buffer) {
@@ -64,7 +66,41 @@ export async function getInventory(worldPath, playerId) {
     const key = playerKeyFromId(playerId);
     const raw = await db.get(key);
     const document = await parsePlayer(raw);
-    return listItems(document);
+    const revision = recordRevision(raw);
+    return listItems(document).map(item => ({ ...item, revision }));
+  });
+}
+
+function recordRevision(raw) {
+  return createHash("sha256").update(raw).digest("hex");
+}
+
+export async function enchantBatch(worldPath, playerId, revision, edits) {
+  return withDb(worldPath, false, async db => {
+    const key = playerKeyFromId(playerId);
+    const raw = await db.get(key);
+    if (!raw || recordRevision(raw) !== revision) {
+      throw new Error("This player's inventory changed. Close this window and select the player again.");
+    }
+    const document = await parsePlayer(raw);
+    const available = new Map(listItems(document).map(item => [item.id, item]));
+    if (!Array.isArray(edits) || !edits.length || edits.length > available.size) {
+      throw new Error("Choose items from this inventory.");
+    }
+    for (const { itemId, enchantments } of edits) {
+      const item = available.get(itemId);
+      if (!item) throw new Error("Missing or repeated item. Reload the player.");
+      available.delete(itemId);
+      if (!Array.isArray(enchantments) || enchantments.some(e => !ENCHANTMENT_NAMES.has(e.id) ||
+        !Number.isInteger(e.level) || item.enchantments.some(old => old.id === e.id && old.level >= e.level)) ||
+        new Set(enchantments.map(e => e.id)).size !== enchantments.length) {
+        throw new Error("Only new or stronger powers can be applied in bulk.");
+      }
+      applyEnchantments(document, item.container, item.index, enchantments);
+    }
+    // Nothing reaches LevelDB until every slot and power has been validated.
+    await db.put(key, nbt.writeUncompressed(document, "little"));
+    return { changed: edits.length };
   });
 }
 
