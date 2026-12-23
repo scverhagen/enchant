@@ -1,0 +1,181 @@
+import { app, BrowserWindow, dialog, ipcMain } from "electron";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { discoverWorlds, chooseWorldFolder, backupWorld, platformSummary, listBackups, isBackupForWorld } from "./core/worlds.mjs";
+import { listPlayers, getInventory, enchantItem, removeEnchantment, restorePlayerRecord } from "./core/bedrock-db.mjs";
+import { ENCHANTMENTS, POWER_PRESETS } from "./core/enchantments.mjs";
+import { readPreferences, setPlayerAlias, setGuidedMode } from "./core/preferences.mjs";
+
+// Electron's GPU compositor can paint a fully interactive window black on some
+// Windows 11 graphics drivers. This editor is intentionally lightweight, so
+// software rendering is the safer default and has no noticeable UX cost.
+app.disableHardwareAcceleration();
+
+const execFileAsync = promisify(execFile);
+const currentDir = path.dirname(fileURLToPath(import.meta.url));
+let knownWorlds = new Map();
+let extraRoots = [];
+let preferencesPath;
+
+async function refreshWorlds() {
+  const worlds = await discoverWorlds(extraRoots);
+  knownWorlds = new Map(worlds.map((world) => [world.id, world]));
+  return worlds;
+}
+
+function requireWorld(worldId) {
+  const world = knownWorlds.get(worldId);
+  if (!world) throw new Error("World is no longer available. Refresh the world list.");
+  return world;
+}
+
+async function minecraftIsRunning() {
+  try {
+    const { stdout } = await execFileAsync("tasklist.exe", ["/fo", "csv", "/nh"]);
+    return /Minecraft(?:\.Windows)?\.exe/i.test(stdout);
+  } catch {
+    return false;
+  }
+}
+
+async function preferences() {
+  return readPreferences(preferencesPath);
+}
+
+async function playersWithAliases(worldId) {
+  const world = requireWorld(worldId);
+  const [players, prefs] = await Promise.all([listPlayers(world.path), preferences()]);
+  const aliases = prefs.playerAliases[worldId] ?? {};
+  return players.map((player) => ({
+    ...player,
+    originalName: player.name,
+    name: aliases[player.id] || player.name,
+    alias: aliases[player.id] || ""
+  }));
+}
+
+function safeEnchantments(value) {
+  if (!Array.isArray(value) || value.length < 1 || value.length > 64) throw new Error("Choose between 1 and 64 enchantments.");
+  const knownIds = new Set(ENCHANTMENTS.map((enchantment) => enchantment.id));
+  return value.map((enchantment) => {
+    const id = Number(enchantment.id);
+    const level = Number(enchantment.level);
+    if (!Number.isInteger(id) || !knownIds.has(id)) throw new Error("That enchantment is not supported.");
+    if (!Number.isInteger(level) || level < 1 || level > 32767) throw new Error("Power level must be between 1 and 32767.");
+    return { id, level };
+  });
+}
+
+async function makeEditBackup(world, request, action, details) {
+  return backupWorld(world.path, {
+    action,
+    playerId: request.playerId,
+    playerName: request.playerName || "Player",
+    itemId: request.itemId,
+    itemName: request.itemName || "Item",
+    details
+  });
+}
+
+function registerIpc() {
+  ipcMain.handle("app:bootstrap", async () => ({
+    worlds: await refreshWorlds(),
+    enchantments: ENCHANTMENTS,
+    presets: POWER_PRESETS,
+    preferences: await preferences(),
+    platform: platformSummary()
+  }));
+  ipcMain.handle("worlds:refresh", refreshWorlds);
+  ipcMain.handle("worlds:choose", async () => {
+    const folder = await chooseWorldFolder(dialog);
+    if (folder) extraRoots.push(path.dirname(folder));
+    return refreshWorlds();
+  });
+  ipcMain.handle("players:list", async (_event, worldId) => playersWithAliases(worldId));
+  ipcMain.handle("inventory:get", async (_event, worldId, playerId) => getInventory(requireWorld(worldId).path, playerId));
+  ipcMain.handle("item:enchant", async (_event, request) => {
+    if (await minecraftIsRunning()) throw new Error("Close Minecraft completely before editing a world. This prevents database corruption.");
+    const world = requireWorld(request.worldId);
+    const enchantments = safeEnchantments(request.enchantments);
+    const details = enchantments.map(({ id, level }) => ({
+      id, level, name: ENCHANTMENTS.find((entry) => entry.id === id)?.name ?? `Enchant ${id}`
+    }));
+    const backupPath = await makeEditBackup(world, request, `Powered up ${request.itemName || "item"}`, details);
+    try {
+      const result = await enchantItem(world.path, request.playerId, request.itemId, enchantments);
+      return { ...result, backupId: Buffer.from(backupPath, "utf8").toString("base64url") };
+    } catch (error) {
+      error.message = `${error.message} Your untouched backup is at ${backupPath}`;
+      throw error;
+    }
+  });
+  ipcMain.handle("item:remove-enchantment", async (_event, request) => {
+    if (await minecraftIsRunning()) throw new Error("Close Minecraft completely before changing an item.");
+    const world = requireWorld(request.worldId);
+    const enchantment = ENCHANTMENTS.find((entry) => entry.id === Number(request.enchantmentId));
+    if (!enchantment) throw new Error("That enchantment is not supported.");
+    const backupPath = await makeEditBackup(world, request, `Removed ${enchantment.name}`, [{ id: enchantment.id, name: enchantment.name, removed: true }]);
+    const result = await removeEnchantment(world.path, request.playerId, request.itemId, enchantment.id);
+    return { ...result, backupId: Buffer.from(backupPath, "utf8").toString("base64url") };
+  });
+  ipcMain.handle("backups:list", async (_event, worldId) => {
+    const backups = await listBackups(requireWorld(worldId).path);
+    return backups.map(({ path: _path, ...backup }) => backup);
+  });
+  ipcMain.handle("backups:undo", async (_event, worldId, backupId) => {
+    if (await minecraftIsRunning()) throw new Error("Close Minecraft completely before undoing a change.");
+    const world = requireWorld(worldId);
+    const backup = (await listBackups(world.path)).find((entry) => entry.id === backupId);
+    if (!backup || !isBackupForWorld(world.path, backup.path) || !backup.playerId) throw new Error("That undo point is no longer available.");
+    await backupWorld(world.path, {
+      action: `Before undo: ${backup.action}`,
+      playerId: backup.playerId,
+      playerName: backup.playerName,
+      itemId: backup.itemId,
+      itemName: backup.itemName,
+      details: []
+    });
+    await restorePlayerRecord(world.path, backup.path, backup.playerId);
+    return { playerId: backup.playerId, message: `Undid “${backup.action}” for ${backup.playerName}.` };
+  });
+  ipcMain.handle("preferences:set-alias", async (_event, worldId, playerId, alias) => {
+    requireWorld(worldId);
+    const updated = await setPlayerAlias(preferencesPath, worldId, playerId, alias);
+    return updated.playerAliases[worldId]?.[playerId] ?? "";
+  });
+  ipcMain.handle("preferences:set-guided-mode", async (_event, value) => (await setGuidedMode(preferencesPath, value)).guidedMode);
+}
+
+function createWindow() {
+  const window = new BrowserWindow({
+    width: 1380,
+    height: 900,
+    minWidth: 1040,
+    minHeight: 680,
+    backgroundColor: "#0b0f0c",
+    title: "Enchant Bedrock",
+    webPreferences: {
+      preload: path.join(currentDir, "preload.cjs"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  });
+  window.removeMenu();
+  window.loadFile(path.join(currentDir, "renderer", "index.html"));
+}
+
+app.whenReady().then(() => {
+  preferencesPath = path.join(app.getPath("userData"), "preferences.json");
+  registerIpc();
+  createWindow();
+  app.on("activate", () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") app.quit();
+});

@@ -1,0 +1,66 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish Windows release
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - name: Check out tagged source
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm and Node.js
+        uses: pnpm/setup@v2
+        with:
+          version: 11.19.0
+          runtime: node@22
+          cache: true
+          require-lockfile: true
+          install: true
+
+      - name: Verify tag matches package version
+        shell: pwsh
+        run: pnpm verify:release $env:GITHUB_REF_NAME
+
+      - name: Run syntax checks and tests
+        run: pnpm check
+
+      - name: Build Windows installer
+        run: pnpm dist
+
+      - name: Create SHA-256 checksums
+        shell: pwsh
+        run: |
+          Get-ChildItem -LiteralPath dist -Filter *.exe |
+            ForEach-Object { "$(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256 | Select-Object -ExpandProperty Hash)  $($_.Name)" } |
+            Set-Content -LiteralPath dist/SHA256SUMS.txt -Encoding utf8
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        run: |
+          $assets = @(
+            Get-ChildItem -LiteralPath dist -Filter *.exe
+            Get-ChildItem -LiteralPath dist -Filter *.blockmap
+            Get-Item -LiteralPath dist/SHA256SUMS.txt
+          ) | ForEach-Object FullName
+          gh release view $env:GITHUB_REF_NAME --json tagName 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:GITHUB_REF_NAME $assets --clobber
+          } else {
+            gh release create $env:GITHUB_REF_NAME $assets `
+              --title "Enchant Bedrock $env:GITHUB_REF_NAME" `
+              --generate-notes `
+              --verify-tag
+          }

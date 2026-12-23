@@ -1,0 +1,53 @@
+{
+  "name": "enchant-bedrock",
+  "version": "0.3.1",
+  "description": "A kid-friendly, safe offline inventory and power-up editor for Minecraft Bedrock worlds on Windows.",
+  "author": "Enchant Bedrock contributors",
+  "private": true,
+  "license": "MIT",
+  "packageManager": "pnpm@11.19.0",
+  "engines": {
+    "node": ">=22 <25",
+    "pnpm": ">=11 <12"
+  },
+  "type": "module",
+  "main": "src/main.mjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.mjs",
+    "check:syntax": "node --check src/main.mjs && node --check src/core/bedrock-db.mjs && node --check src/core/enchantments.mjs && node --check src/core/nbt-items.mjs && node --check src/core/preferences.mjs && node --check src/core/worlds.mjs && node --check src/renderer/app.js",
+    "check": "pnpm check:syntax && pnpm test",
+    "verify:release": "node scripts/verify-release.mjs",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder --win nsis --publish never"
+  },
+  "dependencies": {
+    "@8crafter/leveldb-zlib": "2.0.0-alpha.1",
+    "mcbe-leveldb": "1.21.0",
+    "prismarine-nbt": "2.7.0"
+  },
+  "devDependencies": {
+    "electron": "^39.2.7",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.enchantbedrock.app",
+    "productName": "Enchant Bedrock",
+    "asar": true,
+    "asarUnpack": [
+      "node_modules/@8crafter/leveldb-zlib/**/*"
+    ],
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true
+    }
+  }
+}

@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'" />
+    <title>Enchant Bedrock</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="noise"></div>
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">&#10022;</div>
+        <div><strong>ENCHANT</strong><span>BEDROCK</span></div>
+      </div>
+      <div class="world-switcher" id="worldSwitcher" hidden>
+        <span class="status-dot"></span><span id="currentWorldName">No world selected</span>
+        <button class="text-button" id="changeWorldButton">Change world</button>
+      </div>
+      <div class="top-actions">
+        <button class="mode-toggle" id="modeToggle" aria-pressed="true" title="Switch between Guided and Advanced mode">
+          <span aria-hidden="true">&#10024;</span><span id="modeLabel">Guided mode</span>
+        </button>
+        <button class="round-button" id="helpButton" aria-label="Open help">?</button>
+        <div class="safety"><span class="shield">&#9671;</span> Auto-backup on</div>
+      </div>
+    </header>
+
+    <main>
+      <section class="view active" id="worldsView">
+        <div class="hero">
+          <p class="eyebrow">YOUR ITEM POWER-UP STATION</p>
+          <h1>Make Minecraft <em>awesome.</em></h1>
+          <p>Pick a world, choose a player, and give an item amazing powers. Your world is backed up automatically before anything changes.</p>
+          <div class="hero-actions">
+            <button class="primary" id="refreshButton"><span aria-hidden="true">&#8635;</span> Find my worlds</button>
+            <button class="secondary" id="browseButton">Choose a world folder</button>
+          </div>
+          <div class="easy-steps" aria-label="Three easy steps">
+            <div><span>1</span><strong>Pick a world</strong><small>Choose where you play</small></div>
+            <div><span>2</span><strong>Pick a player</strong><small>Find their inventory</small></div>
+            <div><span>3</span><strong>Power up an item</strong><small>Choose a fun superpower</small></div>
+          </div>
+        </div>
+        <div class="section-heading">
+          <div><p class="eyebrow">YOUR WORLDS</p><h2 id="worldCount">Searching...</h2></div>
+          <div class="platform" id="platformText"></div>
+        </div>
+        <div class="world-grid" id="worldGrid"></div>
+        <div class="empty-state" id="worldEmpty" hidden>
+          <div class="empty-glyph">&#8961;</div>
+          <h3>We could not find a world yet</h3>
+          <p>Open Minecraft, create or play a local world, then close Minecraft and press <strong>Find my worlds</strong>.</p>
+        </div>
+      </section>
+
+      <section class="view workspace" id="editorView">
+        <aside class="players-panel">
+          <button class="back-link side-back" id="backButton">&#8592; All worlds</button>
+          <div class="step-kicker"><span>2</span><div><small>STEP TWO</small><strong>Choose a player</strong></div></div>
+          <div class="panel-title"><p class="eyebrow">PLAYERS IN THIS WORLD</p><span id="playerCount">0</span></div>
+          <label class="search"><span aria-hidden="true">&#9906;</span><input id="playerSearch" placeholder="Search players" aria-label="Search players" /></label>
+          <div class="player-list" id="playerList"></div>
+          <div class="side-tip"><span aria-hidden="true">&#128161;</span><p><strong>Do not know who is who?</strong><br />Select a player and give them a friendly nickname.</p></div>
+        </aside>
+
+        <section class="inventory-panel">
+          <div class="journey" aria-label="Progress">
+            <span class="done"><b>&#10003;</b> World</span><i></i>
+            <span class="done"><b>&#10003;</b> Player</span><i></i>
+            <span class="current"><b>3</b> Item</span>
+          </div>
+          <div class="inventory-header">
+            <div>
+              <p class="eyebrow">STEP THREE: CHOOSE AN ITEM</p>
+              <div class="player-heading"><h1 id="playerTitle">Select a player</h1><button class="nickname-button" id="nicknameButton" hidden>&#9998; Add nickname</button></div>
+              <p class="inventory-subtitle" id="inventorySubtitle">Click any item to see its superpowers.</p>
+            </div>
+            <div class="inventory-tools">
+              <button class="secondary history-button" id="historyButton"><span aria-hidden="true">&#8634;</span> Undo & backups</button>
+              <label class="search item-search"><span aria-hidden="true">&#9906;</span><input id="itemSearch" placeholder="Find an item" aria-label="Search items" /></label>
+            </div>
+          </div>
+          <div class="tabs" id="containerTabs">
+            <button class="active" data-container="all">Everything <span id="allCount">0</span></button>
+            <button data-container="Inventory">Backpack</button>
+            <button data-container="Armor">Wearing</button>
+            <button data-container="Offhand">Other hand</button>
+            <button data-container="EnderChestInventory">Ender chest</button>
+          </div>
+          <div class="items-grid" id="itemsGrid"></div>
+          <div class="empty-state compact" id="itemEmpty">
+            <div class="empty-glyph">&#9633;</div><h3>Select a player to see their items</h3>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <dialog id="enchantDialog" class="power-dialog">
+      <form method="dialog" id="enchantForm">
+        <div class="dialog-head">
+          <div class="rune">&#10022;</div>
+          <div><p class="eyebrow">POWER UP ITEM</p><h2 id="dialogItemName">Diamond Sword</h2><small id="dialogItemLocation">Backpack, slot 1</small></div>
+          <button class="icon-button" type="button" data-close-dialog aria-label="Close">&times;</button>
+        </div>
+
+        <div class="power-tabs" id="powerTabs">
+          <button type="button" class="active" data-power-tab="quick"><span aria-hidden="true">&#10024;</span> Quick powers</button>
+          <button type="button" data-power-tab="custom"><span aria-hidden="true">&#9881;</span> Manual enchantment</button>
+        </div>
+
+        <section id="quickPowerPanel">
+          <div class="panel-intro"><strong>Choose a superpower</strong><span>We picked powers that work well with this item.</span></div>
+          <div class="power-card-grid" id="powerCardGrid"></div>
+          <div class="no-powers" id="noPowerPresets" hidden>
+            <span aria-hidden="true">&#129668;</span><strong>This item has no quick powers yet.</strong><small>You can still add any enchantment at any level.</small>
+            <button type="button" class="manual-link" id="manualFromEmpty">Set one manually</button>
+          </div>
+          <div class="preset-preview" id="presetPreview" hidden>
+            <span id="presetPreviewIcon"></span><div><strong id="presetPreviewName"></strong><small id="presetPreviewDetails"></small></div>
+          </div>
+        </section>
+
+        <section id="customPowerPanel" hidden>
+          <div class="panel-intro"><strong>Set an enchantment manually</strong><span id="recommendationText">Recommended enchantments are shown first, but every enchantment is available.</span></div>
+          <div class="form-grid">
+            <label>Enchantment<select id="enchantmentSelect" required></select></label>
+            <label>Exact level<input id="levelInput" type="number" min="1" max="32767" value="255" required /></label>
+          </div>
+          <div class="level-choices" aria-label="Quick power levels">
+            <button type="button" id="normalLevelButton" data-level="1"><strong>1</strong><small>Normal max</small></button>
+            <button type="button" data-level="10"><strong>10</strong><small>Fun</small></button>
+            <button type="button" data-level="100"><strong>100</strong><small>Super</small></button>
+            <button type="button" class="active" data-level="255"><strong>255</strong><small>Wild!</small></button>
+            <button type="button" data-level="32767"><strong>32,767</strong><small>Maximum</small></button>
+          </div>
+          <div class="power-explanation"><span aria-hidden="true">&#128161;</span><p><strong id="enchantmentDescription">Launches enemies farther away.</strong><br /><span id="normalLevelHint">Minecraft normally stops at level 2.</span></p></div>
+          <p class="manual-note">Manual enchantments can be added to any item. Minecraft may ignore an enchantment that does not work with that kind of item.</p>
+        </section>
+
+        <section class="current-power-section">
+          <div class="current-power-heading"><strong>Powers already on this item</strong><small>Use the &times; to safely remove one</small></div>
+          <div class="current-enchants" id="currentEnchants"></div>
+        </section>
+
+        <div class="warning"><span>!</span><p><strong>Close Minecraft before saving.</strong> We make a complete safety backup first, so you can undo the change later.</p></div>
+        <div class="dialog-actions">
+          <button class="secondary" type="button" data-close-dialog>Not now</button>
+          <button class="primary magic-button" type="submit" id="saveButton"><span aria-hidden="true">&#10024;</span> Add this power</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="aliasDialog" class="small-dialog">
+      <form method="dialog" id="aliasForm">
+        <div class="dialog-head simple"><div><p class="eyebrow">FRIENDLY NAME</p><h2>Who is this player?</h2></div><button class="icon-button" type="button" data-close-dialog aria-label="Close">&times;</button></div>
+        <p class="dialog-copy">Give this player a nickname that is easy to remember. This only changes the name inside Enchant Bedrock.</p>
+        <label class="big-input">Nickname<input id="aliasInput" maxlength="24" placeholder="For example: Alex" autocomplete="off" /></label>
+        <div class="record-id" id="aliasRecordId"></div>
+        <div class="dialog-actions"><button class="secondary" type="button" data-close-dialog>Cancel</button><button class="primary" type="submit">Save nickname</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="historyDialog" class="history-dialog">
+      <form method="dialog">
+        <div class="dialog-head simple"><div><p class="eyebrow">UNDO & BACKUPS</p><h2>Your safety timeline</h2></div><button class="icon-button" type="button" data-close-dialog aria-label="Close">&times;</button></div>
+        <p class="dialog-copy">Every power-up makes a backup first. Undo restores only that player, leaving everyone else alone.</p>
+        <div class="history-list" id="historyList"></div>
+        <div class="empty-history" id="emptyHistory"><span aria-hidden="true">&#128737;</span><strong>No changes to undo yet</strong><small>Your first safety backup will appear here.</small></div>
+        <div class="dialog-actions"><button class="secondary" type="button" data-close-dialog>Done</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="helpDialog" class="help-dialog">
+      <form method="dialog">
+        <div class="dialog-head simple"><div><p class="eyebrow">HOW IT WORKS</p><h2>Three steps to super gear</h2></div><button class="icon-button" type="button" data-close-dialog aria-label="Close">&times;</button></div>
+        <div class="help-steps">
+          <div><span>1</span><p><strong>Close Minecraft and pick a world.</strong><br />We find worlds saved on this computer.</p></div>
+          <div><span>2</span><p><strong>Choose a player.</strong><br />Add nicknames if the saved player names look confusing.</p></div>
+          <div><span>3</span><p><strong>Click an item and choose a power.</strong><br />Quick Powers are the easiest choice. Advanced mode lets you experiment.</p></div>
+        </div>
+        <div class="parent-note"><span aria-hidden="true">&#128737;</span><p><strong>Built-in safety</strong><br />The app works offline, blocks edits while Minecraft is running, and makes a full backup before each change.</p></div>
+        <div class="dialog-actions"><button class="primary" type="button" data-close-dialog>Got it!</button></div>
+      </form>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"><span id="toastMessage"></span><button id="toastAction" hidden></button></div>
+    <div class="loading" id="loading" hidden><div class="spinner"></div><strong id="loadingText">Reading world...</strong><small id="loadingHint">This can take a moment for big worlds.</small></div>
+    <script src="app.js"></script>
+  </body>
+</html>

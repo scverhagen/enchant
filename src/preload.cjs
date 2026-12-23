@@ -1,0 +1,15 @@
+const { contextBridge, ipcRenderer } = require("electron");
+
+contextBridge.exposeInMainWorld("enchantAPI", Object.freeze({
+  bootstrap: () => ipcRenderer.invoke("app:bootstrap"),
+  refreshWorlds: () => ipcRenderer.invoke("worlds:refresh"),
+  chooseWorld: () => ipcRenderer.invoke("worlds:choose"),
+  listPlayers: (worldId) => ipcRenderer.invoke("players:list", worldId),
+  getInventory: (worldId, playerId) => ipcRenderer.invoke("inventory:get", worldId, playerId),
+  enchantItem: (request) => ipcRenderer.invoke("item:enchant", request),
+  removeEnchantment: (request) => ipcRenderer.invoke("item:remove-enchantment", request),
+  listBackups: (worldId) => ipcRenderer.invoke("backups:list", worldId),
+  undoBackup: (worldId, backupId) => ipcRenderer.invoke("backups:undo", worldId, backupId),
+  setPlayerAlias: (worldId, playerId, alias) => ipcRenderer.invoke("preferences:set-alias", worldId, playerId, alias),
+  setGuidedMode: (value) => ipcRenderer.invoke("preferences:set-guided-mode", value)
+}));

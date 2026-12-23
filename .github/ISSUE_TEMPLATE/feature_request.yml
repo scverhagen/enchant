@@ -1,0 +1,29 @@
+name: Feature request
+description: Suggest an improvement to Enchant Bedrock.
+title: "[Feature]: "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: Do not attach Minecraft worlds, player records, backups, or other private data.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed experience
+      description: Describe what the user should see and do.
+    validations:
+      required: true
+
+  - type: textarea
+    id: safety
+    attributes:
+      label: World-data and backup considerations
+      description: Note any effect on world writes, backups, restore, or compatibility.

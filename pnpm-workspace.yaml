@@ -1,0 +1,4 @@
+allowBuilds:
+  '@8crafter/leveldb-zlib': true
+  electron: true
+  electron-winstaller: true

@@ -1,0 +1,68 @@
+name: Bug report
+description: Report a reproducible Enchant Bedrock problem without sharing private world data.
+title: "[Bug]: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve Enchant Bedrock. **Do not attach a Minecraft world, player record, `.enchant-backups` folder, or preferences file.** Use a synthetic test world if a file is absolutely necessary.
+
+  - type: input
+    id: version
+    attributes:
+      label: Enchant Bedrock version
+      description: The version shown by the installer or release name.
+      placeholder: 0.3.1
+    validations:
+      required: true
+
+  - type: dropdown
+    id: save-type
+    attributes:
+      label: Save type
+      options:
+        - GDK stable
+        - GDK Preview
+        - Legacy UWP stable
+        - Legacy UWP Preview
+        - Manually selected world folder
+        - Not related to a world
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Explain the smallest safe sequence that reproduces the problem.
+      placeholder: |
+        1. Open...
+        2. Select...
+        3. Observe...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy and safety confirmation
+      options:
+        - label: I have not attached a Minecraft world, player record, backup folder, preferences file, or other private player data.
+          required: true
+        - label: Minecraft was fully closed before any attempted edit.
+          required: true

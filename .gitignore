@@ -1,0 +1,25 @@
+node_modules/
+dist/
+release/
+release-*/
+out/
+build/
+coverage/
+.nyc_output/
+
+# Local editor and environment files
+.env
+.env.*
+!.env.example
+.idea/
+.vscode/
+*.swp
+*.log
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Never commit local Minecraft data or Enchant Bedrock user data.
+minecraftWorlds/
+.enchant-backups/
+preferences.json
