@@ -44,6 +44,12 @@ The installer and block map are written to `dist/`. Generated artifacts, local p
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the full development and safety workflow.
 
+## Inventory and repairs
+
+Use **Slots** to see occupied rows by location. Hover or focus an item for its name and powers. Purple marks enchanted gear and amber shows durability lost. **Details** switches to labeled cards. Some items share a generic block icon.
+
+**Repair everything** previews all damaged items for the selected player across the backpack, armor, offhand and Ender chest, including filtered and unchecked items. Confirm to reset positive integer wear in `tag.Damage` with one backup. Top-level item metadata, anvil costs and enchantments stay intact. Undo restores the whole player record.
+
 ## Enchant several items
 
 Close Minecraft and select a player. **Enchant all** covers every occupied slot, including armor, the offhand and the Ender chest. Search or choose a tab to narrow the list. **Enchant shown** uses the filtered list. Checking boxes overrides the filter and keeps selections across tabs until you clear them.

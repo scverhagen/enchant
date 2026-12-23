@@ -5,5 +5,10 @@ contextBridge.exposeInMainWorld("enchantAPI", {
   listPlayers: async () => [{ id: "p", name: "Explorer", key: "test" }],
   listBackups: async () => [],
   getInventory: async () => data.items,
+  repairEverything: async () => {
+    const worn = data.items.filter(item => item.damage);
+    worn.forEach(item => { item.damage = 0; });
+    return { changed: worn.length };
+  },
   enchantBatch: async ({ edits }) => ({ changed: edits.length })
 });

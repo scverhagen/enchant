@@ -93,6 +93,31 @@ h1, h2, h3, p { margin-top: 0; }
 .tabs button.active { border-color: var(--acid); color: var(--ink); }
 .tabs span { margin-left: 4px; color: var(--acid); }
 .items-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+#viewTools { display:flex; gap:6px; align-items:center; margin:12px 0; }
+#viewTools button { padding:9px 14px; font-size:13px; cursor:pointer; border:1px solid #40533e; background:#121a13; }
+#viewTools [aria-pressed=true] { background:#24341e; color:var(--acid); border-color:#73964b; }
+#repairButton { margin-left:auto; color:#ffd080; }
+#repairButton:disabled { color:#c4cfc1; cursor:default; opacity:.85; }
+.slot .item-icon svg { width:80%; height:80%; filter:drop-shadow(1px 3px 0 #0007); }
+.wear { color:#ffcb75; font-size:12px; }
+.items-grid.visual { display:block; }
+.visual section { margin-bottom:16px; }
+.visual section > h3 { margin:0 0 8px; font-size:14px; }
+.visual section > h3 span { margin-left:8px; font:12px monospace; color:#a4b59f; }
+.rack { display:grid; grid-template-columns:repeat(9,minmax(0,1fr)); gap:5px; max-width:960px; }
+.rack > * { aspect-ratio:1; min-width:0; }
+.vacant { background:#101511; border:1px solid #232e24; box-shadow:inset 0 3px 5px #0006; color:#596959; padding:6px; font:11px monospace; }
+.visual .rack .item-card { min-height:0; display:grid; place-items:center; padding:0; background-color:#1b261d; border-radius:4px; }
+.visual .rack .item-icon { width:72%; height:72%; margin:0; background:none; border:none; }
+.visual .rack .item-card:has(.wear) { border-bottom:3px solid #f7ba55; }
+.visual .rack .has-powers { background:linear-gradient(145deg,#473057,#20192c); border-color:#a880da; }
+.visual .rack input:checked + .item-card { border-color:var(--acid); background:#283e20; }
+.visual .rack .item-card:hover { border-color:var(--acid); }
+.visual .slot input { margin:0; top:4px; right:4px; width:16px; height:16px; }
+.visual .rack .count, .visual .wear { position:absolute; left:4px; bottom:2px; top:auto; right:auto; font:bold 12px monospace; text-shadow:1px 1px 2px black; }
+.visual .rack .count { right:3px; left:auto; color:white; }
+.visual .item-card :is(h3,small,.power-count,.enchants,.quick-badge) { display:none; }
+#slotInfo { position:sticky; bottom:6px; z-index:2; padding:12px; background:#182419; border:1px solid #47603d; color:#d7eccd; font-size:13px; overflow-wrap:anywhere; }
 .item-card { min-height: 184px; border: 1px solid var(--line); background: var(--panel); padding: 16px; text-align: left; cursor: pointer; position: relative; transition: .15s ease; }
 .item-card:hover { border-color: #63705f; background: var(--panel-2); transform: translateY(-2px); }
 .item-icon { width: 50px; height: 50px; background: #202a20; border: 1px solid #303c2f; display: grid; place-items: center; color: var(--acid); font: 25px Georgia; margin-bottom: 16px; }

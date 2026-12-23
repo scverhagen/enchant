@@ -3,7 +3,7 @@ import nbt from "prismarine-nbt";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { ENCHANTMENT_NAMES } from "./enchantments.mjs";
-import { listItems, playerDisplayName, applyEnchantments, removeEnchantment as removeEnchantmentFromDocument } from "./nbt-items.mjs";
+import { listItems, playerDisplayName, applyEnchantments, repairAll, removeEnchantment as removeEnchantmentFromDocument } from "./nbt-items.mjs";
 
 function isPlayerKey(buffer) {
   const text = buffer.toString("utf8");
@@ -76,6 +76,17 @@ function recordRevision(raw) {
 }
 
 export async function enchantBatch(worldPath, playerId, revision, edits) {
+  return updatePlayer(worldPath, playerId, revision, document => {
+    const available = new Map(listItems(document).map(item => [item.id, item]));
+    return applyBatch(document, available, edits);
+  });
+}
+
+export async function repairEverything(worldPath, playerId, revision) {
+  return updatePlayer(worldPath, playerId, revision, repairAll);
+}
+
+async function updatePlayer(worldPath, playerId, revision, edit) {
   return withDb(worldPath, false, async db => {
     const key = playerKeyFromId(playerId);
     const raw = await db.get(key);
@@ -83,7 +94,13 @@ export async function enchantBatch(worldPath, playerId, revision, edits) {
       throw new Error("This player's inventory changed. Close this window and select the player again.");
     }
     const document = await parsePlayer(raw);
-    const available = new Map(listItems(document).map(item => [item.id, item]));
+    const changed = edit(document);
+    if (changed) await db.put(key, nbt.writeUncompressed(document, "little"));
+    return { changed };
+  });
+}
+
+function applyBatch(document, available, edits) {
     if (!Array.isArray(edits) || !edits.length || edits.length > available.size) {
       throw new Error("Choose items from this inventory.");
     }
@@ -98,10 +115,7 @@ export async function enchantBatch(worldPath, playerId, revision, edits) {
       }
       applyEnchantments(document, item.container, item.index, enchantments);
     }
-    // Nothing reaches LevelDB until every slot and power has been validated.
-    await db.put(key, nbt.writeUncompressed(document, "little"));
-    return { changed: edits.length };
-  });
+    return edits.length;
 }
 
 function itemLocation(itemId) {

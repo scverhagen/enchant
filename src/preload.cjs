@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld("enchantAPI", Object.freeze({
   getInventory: (worldId, playerId) => ipcRenderer.invoke("inventory:get", worldId, playerId),
   enchantItem: (request) => ipcRenderer.invoke("item:enchant", request),
   enchantBatch: (request) => ipcRenderer.invoke("items:enchant", request),
+  repairEverything: (request) => ipcRenderer.invoke("items:repair", request),
   removeEnchantment: (request) => ipcRenderer.invoke("item:remove-enchantment", request),
   listBackups: (worldId) => ipcRenderer.invoke("backups:list", worldId),
   undoBackup: (worldId, backupId) => ipcRenderer.invoke("backups:undo", worldId, backupId),

@@ -89,6 +89,11 @@
             <button data-container="Offhand">Other hand</button>
             <button data-container="EnderChestInventory">Ender chest</button>
           </div>
+          <div id="viewTools" hidden>
+            <button id="gridView" aria-pressed="true">▦ Slots</button>
+            <button id="cardView" aria-pressed="false">☷ Details</button>
+            <button id="repairButton" class="secondary">Repair everything</button>
+          </div>
           <div id="batchBar" hidden>
             <label><input type="checkbox" id="selectShown" /> <span id="shownLabel"></span></label>
             <span id="selectionStatus" role="status"></span>
@@ -96,6 +101,7 @@
             <button class="primary" id="bulkButton"></button>
           </div>
           <div class="items-grid" id="itemsGrid"></div>
+          <div id="slotInfo" role="status" hidden></div>
           <div class="empty-state compact" id="itemEmpty">
             <div class="empty-glyph">&#9633;</div><h3>Select a player to see their items</h3>
           </div>
@@ -200,6 +206,7 @@
 
     <div class="toast" id="toast" role="status" aria-live="polite"><span id="toastMessage"></span><button id="toastAction" hidden></button></div>
     <div class="loading" id="loading" hidden><div class="spinner"></div><strong id="loadingText">Reading world...</strong><small id="loadingHint">This can take a moment for big worlds.</small></div>
+    <script src="art.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

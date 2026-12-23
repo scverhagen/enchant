@@ -167,8 +167,41 @@ function resetInventory() {
   document.querySelectorAll("[data-container]").forEach(button => button.classList.toggle("active", button.dataset.container === "all"));
 }
 
-const icons = { sword: "⚔️", tool: "⛏️", stick: "🪄", axe: "🪓", armor: "🛡️", boots: "🥾",
-  bow: "🏹", crossbow: "🏹", fishing_rod: "🎣", elytra: "🪽", shield: "🛡️", trident: "🔱", shears: "✂️", mace: "🔨" };
+let visual = true;
+let repairing = false;
+function setView(value) {
+  visual = value;
+  $("gridView").setAttribute("aria-pressed", String(value));
+  $("cardView").setAttribute("aria-pressed", String(!value));
+  renderItems();
+}
+$("gridView").onclick = () => setView(true);
+$("cardView").onclick = () => setView(false);
+
+function slotLayout(items, markup) {
+  const groups = [
+    ["Inventory", "Hotbar", 0, 9], ["Inventory", "Backpack", 9, 27],
+    ["Armor", "Armor", 0, 4], ["Offhand", "Offhand", 0, 1],
+    ["EnderChestInventory", "Ender chest", 0, 27]
+  ];
+  const remaining = new Set(items);
+  const rows = groups.map(([container, title, first, size]) => {
+    const slots = Array(size).fill("");
+    let count = 0;
+    for (const item of remaining) {
+      const index = item.slot - first;
+      if (item.container !== container || !Number.isInteger(index) || index < 0 || index >= size || slots[index]) continue;
+      slots[index] = markup(item);
+      remaining.delete(item);
+      count++;
+    }
+    if (!count) return "";
+    return `<section><h3>${title} <span>${count} / ${size}</span></h3><div class="rack">
+      ${slots.map((html,i) => html || `<div class="vacant" aria-hidden="true">${first+i}</div>`).join("")}</div></section>`;
+  });
+  if (remaining.size) rows.push(`<section><h3>Additional slots</h3><div class="rack">${[...remaining].map(markup).join("")}</div></section>`);
+  return rows.join("");
+}
 
 function renderItems() {
   const query = state.itemQuery.trim().toLowerCase();
@@ -182,16 +215,33 @@ function renderItems() {
     $("itemEmpty").querySelector("h3").textContent = !state.player ? "Select a player to see their items" :
       !state.items.length ? "This player has no items yet" : query ? "No matches here. Try clearing your search." : "No items in this section";
   }
-  itemsGrid.innerHTML = visible.map((item) => `
+  $("viewTools").hidden = !state.items.length;
+  const worn = state.items.filter(item => item.damage).length;
+  $("repairButton").disabled = !worn;
+  $("repairButton").textContent = worn ? `⚒ Repair everything (${worn})` : "✓ No repairs needed";
+  $("slotInfo").hidden = !visual || !visible.length;
+  $("slotInfo").textContent = "Hover or focus a slot for details · Purple = enchanted · Amber = damaged";
+  itemsGrid.classList.toggle("visual", visual);
+  const describe = item => [item.displayName, `${item.containerLabel} ${item.slot}`,
+    ...item.enchantments.map(e => `${e.name} ${e.level}`), item.damage ? `${item.damage} durability lost` : ""].filter(Boolean).join(" · ");
+  const markup = item => `
     <div class="slot">
     <input type="checkbox" data-check="${item.id}" aria-label="Select ${escapeHtml(item.displayName)}, ${item.containerLabel} slot ${item.slot}">
     <button class="item-card ${item.enchantments.length ? "has-powers" : ""}" data-item-id="${escapeHtml(item.id)}" aria-label="Power up ${escapeHtml(item.displayName)}, ${item.containerLabel} slot ${item.slot}">
-      <span class="count">${item.count > 1 ? `×${item.count}` : ""}</span><div class="item-icon">${item.categories.map(c => icons[c]).find(Boolean) || escapeHtml(item.displayName.slice(0, 1))}</div>
+      <span class="count">${item.count > 1 ? `×${item.count}` : ""}</span><div class="item-icon">${itemArt(item.name)}</div>
+      ${item.damage ? `<span class="wear">⚒ ${item.damage}</span>` : ""}
       ${item.enchantments.length ? `<span class="power-count">${item.enchantments.length} power${item.enchantments.length === 1 ? "" : "s"}</span>` : ""}
       <h3>${escapeHtml(item.displayName)}</h3><small>${escapeHtml(item.containerLabel)} &middot; SLOT ${item.slot}</small>
       <div class="enchants">${item.enchantments.slice(0, 2).map((ench) => `<span class="enchant-chip">${escapeHtml(ench.name)} ${ench.level}</span>`).join("")}</div>
       ${item.presetCount ? '<span class="quick-badge">&#10024; QUICK POWERS</span>' : ""}
-    </button></div>`).join("");
+    </button></div>`;
+  itemsGrid.innerHTML = visual ? slotLayout(visible, markup) : visible.map(markup).join("");
+  itemsGrid.querySelectorAll(".slot").forEach(slot => {
+    const item = visible.find(entry => entry.id === slot.firstElementChild.dataset.check);
+    slot.title = describe(item);
+    slot.onmouseenter = () => { $("slotInfo").textContent = slot.title; };
+    slot.addEventListener("focusin", slot.onmouseenter);
+  });
   updateSelection();
   itemsGrid.querySelectorAll("[data-item-id]").forEach((button) => button.addEventListener("click", () => openEnchant(button.dataset.itemId)));
 }
@@ -316,6 +366,10 @@ function previewBatch() {
 }
 
 function configureDialog(bulk) {
+  repairing = false;
+  $("enchantmentSelect").disabled = false;
+  $("powerTabs").hidden = false;
+  $("batchSummary").nextElementSibling.textContent = "Stronger powers stay. One backup for the batch.";
   $("singlePresets").hidden = $("singleCurrent").hidden = bulk;
   $("smartPanel").hidden = $("batchPreview").hidden = !bulk;
   $("editKind").textContent = bulk ? "BULK ENCHANT" : "POWER UP ITEM";
@@ -323,6 +377,26 @@ function configureDialog(bulk) {
   $("levelInput").value = "255";
   highlightLevel();
 }
+
+$("repairButton").onclick = () => {
+  batch = state.items.filter(item => item.damage > 0);
+  if (!batch.length) return;
+  configureDialog(true);
+  repairing = true;
+  $("powerTabs").hidden = $("quickPowerPanel").hidden = $("customPowerPanel").hidden = true;
+  $("levelInput").disabled = $("enchantmentSelect").disabled = true;
+  $("editKind").textContent = "REPAIR EVERYTHING";
+  $("dialogItemName").textContent = state.player.name;
+  $("dialogItemLocation").textContent = `${state.world.name} · All containers, including hidden and unchecked slots`;
+  $("batchSummary").textContent = `${batch.length} damaged · ${batch.reduce((n,i) => n + i.damage, 0)} durability to restore`;
+  $("batchSummary").nextElementSibling.textContent = "All powers stay. One backup.";
+  $("changes").innerHTML = batch.map(item => `<div class="change"><div><strong>${escapeHtml(item.displayName)}</strong>
+    <small>${item.containerLabel} · Slot ${item.slot}</small></div><div>${item.damage} damage → Fully repaired</div></div>`).join("");
+  $("saveButton").disabled = false;
+  $("saveButton").textContent = `Repair all (${batch.length})`;
+  enchantDialog.showModal();
+  enchantDialog.scrollTop = $("changes").scrollTop = 0;
+};
 
 $("bulkButton").onclick = () => {
   batch = checked.size ? state.items.filter(item => checked.has(item.id)) : [...shown];
@@ -391,23 +465,28 @@ async function saveEnchant(event) {
     return;
   }
   if (batch) {
-    const edits = previewBatch();
+    const edits = repairing ? batch : previewBatch();
     if (!edits.length) return;
     setLoading(true, "Backing up your world...");
     $("saveButton").textContent = "Backing up and saving…";
     try {
-      const result = await api.enchantBatch({
+      const request = {
         worldId: state.world.id, playerId: state.player.id, playerName: state.player.name,
-        revision: batch[0].revision, edits
-      });
+        revision: batch[0].revision
+      };
+      const result = repairing ? await api.repairEverything(request) : await api.enchantBatch({ ...request, edits });
       enchantDialog.close();
       batch = null;
       checked.clear();
       await openPlayer(state.player.id);
-      toast(`Enchanted ${result.changed} slot${result.changed === 1 ? "" : "s"} for ${state.player?.name || "this player"}.`,
+      toast(`${repairing ? "Repaired" : "Enchanted"} ${result.changed} slot${result.changed === 1 ? "" : "s"} for ${state.player?.name || "this player"}.`,
         { actionLabel: "Undo batch", action: () => undoBackup(result.backupId), duration: 12000 });
     } catch (error) { toast(messageOf(error), { error: true }); }
-    finally { setLoading(false); if (batch) updateSaveButton(); }
+    finally {
+      setLoading(false);
+      if (batch && repairing) $("saveButton").textContent = `Repair all (${batch.length})`;
+      else if (batch) updateSaveButton();
+    }
     return;
   }
   let enchantments;

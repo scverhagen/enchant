@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { discoverWorlds, chooseWorldFolder, backupWorld, platformSummary, listBackups, isBackupForWorld } from "./core/worlds.mjs";
-import { listPlayers, getInventory, enchantItem, enchantBatch, removeEnchantment, restorePlayerRecord } from "./core/bedrock-db.mjs";
+import { listPlayers, getInventory, enchantItem, enchantBatch, repairEverything, removeEnchantment, restorePlayerRecord } from "./core/bedrock-db.mjs";
 import { ENCHANTMENTS, POWER_PRESETS } from "./core/enchantments.mjs";
 import { readPreferences, setPlayerAlias, setGuidedMode } from "./core/preferences.mjs";
 
@@ -95,7 +95,7 @@ function registerIpc() {
   });
   ipcMain.handle("players:list", async (_event, worldId) => playersWithAliases(worldId));
   ipcMain.handle("inventory:get", async (_event, worldId, playerId) => getInventory(requireWorld(worldId).path, playerId));
-  ipcMain.handle("items:enchant", async (_event, request) => {
+  async function saveBatch(request, repair) {
     if (await minecraftIsRunning()) throw new Error("Close Minecraft completely before editing a world.");
     const world = requireWorld(request.worldId);
     const { playerId, revision, edits } = request;
@@ -103,14 +103,18 @@ function registerIpc() {
     if (!inventory.length || inventory[0].revision !== revision) {
       throw new Error("Inventory changed. Close the dialog and select this player again.");
     }
-    if (!Array.isArray(edits) || !edits.length || edits.length > inventory.length) throw new Error("Invalid selection.");
-    const label = `${edits.length} item${edits.length === 1 ? "" : "s"}`;
-    const backup = await makeEditBackup(world, { ...request, itemName: "Bulk enchant", itemId: "batch" },
-      `Enchanted ${label}`, edits);
+    const changes = repair ? inventory.filter(item => item.damage).map(({ id, damage }) => ({ itemId: id, damage })) : edits;
+    if (!Array.isArray(changes) || !changes.length || changes.length > inventory.length) throw new Error("No valid changes.");
+    const label = `${changes.length} item${changes.length === 1 ? "" : "s"}`;
+    const backup = await makeEditBackup(world, { ...request, itemName: repair ? "Repair everything" : "Bulk enchant", itemId: "batch" },
+      `${repair ? "Repaired" : "Enchanted"} ${label}`, changes);
     if (await minecraftIsRunning()) throw new Error("Minecraft opened during backup. No items changed.");
-    const result = await enchantBatch(world.path, playerId, revision, edits);
+    const result = repair ? await repairEverything(world.path, playerId, revision)
+      : await enchantBatch(world.path, playerId, revision, edits);
     return { ...result, backupId: Buffer.from(backup).toString("base64url") };
-  });
+  }
+  ipcMain.handle("items:enchant", (_event, request) => saveBatch(request, false));
+  ipcMain.handle("items:repair", (_event, request) => saveBatch(request, true));
   ipcMain.handle("item:enchant", async (_event, request) => {
     if (await minecraftIsRunning()) throw new Error("Close Minecraft completely before editing a world. This prevents database corruption.");
     const world = requireWorld(request.worldId);

@@ -13,6 +13,8 @@ try {
     type: "compound", value: names.map(name => ({ Name: { value: "minecraft:" + name }, Count: { value: 1 } }))
   } } } });
   items[0].enchantments = [{ id: 12, level: 300, name: "Knockback" }];
+  items[0].damage = 20;
+  items[3].damage = 40;
   const fixture = { worlds: [{ name: "Test", id: "w", source: "test", modifiedAt: 0 }],
     preferences: { guidedMode: true }, enchantments: ENCHANTMENTS,
     presets: POWER_PRESETS.filter(p => items.some(item => item.categories.includes(p.categories[0]))).filter(p => ["cosmic-launch","yeet-stick","mega-armor","instant-miner","super-bow"].includes(p.id)), items };
@@ -24,6 +26,14 @@ try {
   const run = code => win.webContents.executeJavaScript(code);
   await run("document.querySelector('.world-card').click()");
   assert.equal(await run("document.querySelectorAll('.slot').length"), 6);
+  assert.equal(await run("document.querySelectorAll('.rack svg').length"), 6);
+  assert.equal(await run("document.querySelectorAll('.vacant').length"), 3);
+  await run("document.getElementById('cardView').click(); document.getElementById('repairButton').click()");
+  assert.equal(await run("document.querySelectorAll('#changes .change').length"), 2);
+  await run("document.getElementById('saveButton').click()");
+  assert.match(await run("document.getElementById('toastMessage').textContent"), /Repaired 2 slots/);
+  assert.equal(await run("document.getElementById('repairButton').disabled"), true);
+  await run("document.getElementById('gridView').click()");
   assert.equal(await run("document.body.scrollWidth <= innerWidth"), true);
   assert.equal(await run("document.getElementById('bulkButton').click(); document.getElementById('batchSummary').textContent"), "4 of 6 slots will change");
   assert.equal(await run(`document.querySelector('[data-power-tab=custom]').click(); document.getElementById('batchSummary').textContent`), "5 of 6 slots will change");

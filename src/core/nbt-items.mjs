@@ -48,6 +48,20 @@ export function readEnchantments(itemCompound) {
   });
 }
 
+// Bedrock stores wear under tag.Damage. Top-level Damage is item metadata.
+function wearTag(item) {
+  const wear = item.tag?.type === "compound" && item.tag.value?.Damage;
+  return wear?.type === "int" && Number.isInteger(wear.value) && wear.value > 0 ? wear : null;
+}
+
+export function repairAll(document) {
+  const damaged = listItems(document).filter(item => item.damage > 0);
+  for (const { container, index } of damaged) {
+    wearTag(itemAt(document, container, index)).value = 0;
+  }
+  return damaged.length;
+}
+
 export function listItems(document) {
   const root = rootCompound(document);
   const items = [];
@@ -67,7 +81,7 @@ export function listItems(document) {
         name,
         displayName: name.replace(/^minecraft:/, "").split("_").map((word) => word[0]?.toUpperCase() + word.slice(1)).join(" "),
         count,
-        damage: Number(tagValue(item.Damage, 0)),
+        damage: wearTag(item)?.value ?? 0,
         enchantments: readEnchantments(item),
         categories: classifyItem(name),
         presetCount: presetsForItem(name).length,
