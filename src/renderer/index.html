@@ -58,11 +58,26 @@
       <section class="view workspace" id="editorView">
         <aside class="players-panel">
           <button class="back-link side-back" id="backButton">&#8592; All worlds</button>
+          <div class="power-tabs" id="sourceTabs">
+            <button id="playersTab" class="active">Players</button>
+            <button id="storageTab">Storage</button>
+          </div>
+          <div id="playerPanel">
           <div class="step-kicker"><span>2</span><div><small>STEP TWO</small><strong>Choose a player</strong></div></div>
           <div class="panel-title"><p class="eyebrow">PLAYERS IN THIS WORLD</p><span id="playerCount">0</span></div>
           <label class="search"><span aria-hidden="true">&#9906;</span><input id="playerSearch" placeholder="Search players" aria-label="Search players" /></label>
           <div class="player-list" id="playerList"></div>
           <div class="side-tip"><span aria-hidden="true">&#128161;</span><p><strong>Do not know who is who?</strong><br />Select a player and give them a friendly nickname.</p></div>
+          </div>
+          <div id="storagePanel" hidden>
+            <button class="secondary" id="scanStorage">Scan storage</button>
+            <p class="dialog-copy" id="scanSummary" role="status"></p>
+            <label class="search"><input type="search" id="storageSearch" placeholder="Find items or containers" aria-label="Search all storage" /></label>
+            <label class="dialog-copy">Sort by distance from
+              <select id="nearPlayer" aria-label="Nearby player"></select>
+            </label>
+            <div id="storageList"></div>
+          </div>
         </aside>
 
         <section class="inventory-panel">
@@ -73,7 +88,7 @@
           </div>
           <div class="inventory-header">
             <div>
-              <p class="eyebrow">PLAYER INVENTORY</p>
+              <p class="eyebrow" id="sourceLabel">PLAYER INVENTORY</p>
               <div class="player-heading"><h1 id="playerTitle">Select a player</h1><button class="nickname-button" id="nicknameButton" hidden>&#9998; Add nickname</button></div>
               <p class="inventory-subtitle" id="inventorySubtitle">Click any item to see its superpowers.</p>
             </div>
@@ -209,7 +224,7 @@
     <dialog id="historyDialog" class="history-dialog">
       <form method="dialog">
         <div class="dialog-head simple"><div><p class="eyebrow">UNDO & BACKUPS</p><h2>Your safety timeline</h2></div><button class="icon-button" type="button" data-close-dialog aria-label="Close">&times;</button></div>
-        <p class="dialog-copy">Every power-up makes a backup first. Undo restores only that player, leaving everyone else alone.</p>
+        <p class="dialog-copy">Undo restores one player's saved record or one container's contents. Other players and containers stay unchanged.</p>
         <div class="history-list" id="historyList"></div>
         <div class="empty-history" id="emptyHistory"><span aria-hidden="true">&#128737;</span><strong>No changes to undo yet</strong><small>Your first safety backup will appear here.</small></div>
         <div class="dialog-actions"><button class="secondary" type="button" data-close-dialog>Done</button></div>
@@ -221,7 +236,7 @@
         <div class="dialog-head simple"><div><p class="eyebrow">HOW IT WORKS</p><h2>Three steps to super gear</h2></div><button class="icon-button" type="button" data-close-dialog aria-label="Close">&times;</button></div>
         <div class="help-steps">
           <div><span>1</span><p><strong>Close Minecraft and pick a world.</strong><br />We find worlds saved on this computer.</p></div>
-          <div><span>2</span><p><strong>Choose a player.</strong><br />Add nicknames if the saved player names look confusing.</p></div>
+          <div><span>2</span><p><strong>Choose Players or Storage.</strong><br />Scan storage to find items in containers. Pick a player to see which containers are closest in their dimension.</p></div>
           <div><span>3</span><p><strong>Click an item or check several slots.</strong><br />Enchant all previews the visible items. Smart loadout matches powers to gear. Manual applies your choice to every selected slot.</p></div>
         </div>
         <div class="parent-note"><span aria-hidden="true">&#128737;</span><p><strong>Built-in safety</strong><br />The app works offline, blocks edits while Minecraft is running, and makes a full backup before each change.</p></div>

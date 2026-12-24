@@ -114,6 +114,7 @@ export async function listBackups(worldPath) {
         createdAt: metadata.createdAt ?? stat.mtime.toISOString(),
         action: metadata.action ?? "Safety backup",
         playerId: metadata.playerId ?? null,
+        storageId: metadata.storageId ?? null,
         playerName: metadata.playerName ?? "Player",
         itemId: metadata.itemId ?? null,
         itemName: metadata.itemName ?? "Item",

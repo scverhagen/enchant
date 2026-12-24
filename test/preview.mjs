@@ -53,7 +53,22 @@ try {
   assert.match(await run("document.getElementById('toastMessage').textContent"), /Stick in slot 6/);
   await run("document.getElementById('giveButton').click()");
   assert.equal(await run("document.getElementById('giveConfirm').disabled"), true);
-  console.log("Electron inventory preview passed");
+  await run("document.getElementById('weaponDialog').close(); document.getElementById('storageTab').click(); document.getElementById('scanStorage').click()");
+  assert.match(await run("document.querySelector('#storageList button').innerText"), /Vault.*5 blocks/s);
+  await run("document.getElementById('storageSearch').value='diamond sword'; document.getElementById('storageSearch').oninput()");
+  assert.equal(await run("document.querySelectorAll('#storageList button').length"),1);
+  await run("document.querySelector('#storageList button').click()");
+  assert.equal(await run("document.querySelectorAll('.rack .vacant').length"),53);
+  assert.equal(await run("document.getElementById('playerTitle').textContent"),"Vault");
+  await run("document.getElementById('itemSearch').value=''; document.getElementById('itemSearch').dispatchEvent(new Event('input')); document.getElementById('bulkButton').click(); document.getElementById('saveButton').click()");
+  assert.match(await run("document.getElementById('toastMessage').textContent"), /Enchanted 4 slots for Vault/);
+  await run("document.getElementById('giveButton').click(); document.getElementById('giveConfirm').click()");
+  assert.equal(await run("document.querySelectorAll('.rack .slot').length"),7);
+  await run("document.getElementById('playersTab').click()");
+  assert.equal(await run("document.getElementById('playerTitle').textContent"),"Explorer");
+  await run("document.getElementById('storageTab').click(); document.querySelector('#storageList button').click()");
+  assert.match(await run("document.getElementById('inventorySubtitle').textContent"), /7 \/ 54/);
+  console.log("Electron inventory and storage preview passed");
   app.exit(0);
 } catch (error) {
   console.error(error);

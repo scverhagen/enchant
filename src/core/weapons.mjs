@@ -13,7 +13,7 @@ export const WEAPONS = [
 
 // A saved list may be sparse or contain explicit air entries. Never treat
 // an unfamiliar stack as free just because the renderer couldn't display it.
-function inventoryLayout(document) {
+function inventoryLayout(document, capacity) {
   const inventory = rootCompound(document).Inventory;
   const entries = inventory?.value?.value;
   if (inventory?.type !== "list" || !Array.isArray(entries) ||
@@ -21,10 +21,10 @@ function inventoryLayout(document) {
     throw new Error("This player has no supported backpack. Open the world in Minecraft and save it first.");
   }
   const positions = new Map();
-  const free = new Set(Array.from({ length: 36 }, (_, i) => i));
+  const free = new Set(Array.from({ length: capacity }, (_, i) => i));
   entries.forEach((entry, index) => {
     const slot = entry.Slot === undefined ? index : entry.Slot.value;
-    if (!Number.isInteger(slot) || slot < 0 || slot >= 36 || positions.has(slot)) {
+    if (!Number.isInteger(slot) || slot < 0 || slot >= capacity || positions.has(slot)) {
       throw new Error("This backpack has unusual slot numbers. No items were changed.");
     }
     positions.set(slot, index);
@@ -37,8 +37,8 @@ function inventoryLayout(document) {
   return { inventory, entries, positions, free };
 }
 
-export function freeSlots(document) {
-  return [...inventoryLayout(document).free];
+export function freeSlots(document, capacity = 36) {
+  return [...inventoryLayout(document, capacity).free];
 }
 
 export function weaponChoice({ weaponId, presetId, slot }) {
@@ -50,10 +50,10 @@ export function weaponChoice({ weaponId, presetId, slot }) {
   return { weapon, preset };
 }
 
-export function insertWeapon(document, choice) {
+export function insertWeapon(document, choice, capacity = 36) {
   const { weapon, preset } = weaponChoice(choice);
   const { slot } = choice;
-  const { inventory, entries, positions, free } = inventoryLayout(document);
+  const { inventory, entries, positions, free } = inventoryLayout(document, capacity);
   if (!free.has(slot)) throw new Error("This slot is occupied. Choose an empty slot.");
   const index = positions.get(slot) ?? entries.length;
   inventory.value.type = "compound";

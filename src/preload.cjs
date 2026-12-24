@@ -2,6 +2,9 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("enchantAPI", Object.freeze({
   bootstrap: () => ipcRenderer.invoke("app:bootstrap"),
+  scanStorage: worldId => ipcRenderer.invoke("storage:scan", worldId),
+  onStorageProgress: callback => { ipcRenderer.on("storage:progress", (_event, value) => callback(value)); },
+  editStorage: request => ipcRenderer.invoke("storage:edit", request),
   weaponSlots: (worldId, playerId) => ipcRenderer.invoke("weapons:slots", worldId, playerId),
   giveWeapon: request => ipcRenderer.invoke("weapons:give", request),
   refreshWorlds: () => ipcRenderer.invoke("worlds:refresh"),

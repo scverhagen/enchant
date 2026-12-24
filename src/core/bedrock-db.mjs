@@ -16,7 +16,7 @@ async function parsePlayer(raw) {
   return result.parsed;
 }
 
-async function withDb(worldPath, createIfMissing, callback) {
+export async function withDb(worldPath, createIfMissing, callback) {
   const db = new LevelDB(path.join(worldPath, "db"), { createIfMissing });
   await db.open();
   try {
@@ -38,6 +38,8 @@ export async function listPlayers(worldPath) {
           id: key.toString("base64url"),
           key: keyText,
           name: playerDisplayName(document, keyText),
+          position: document.value.Pos?.value?.value?.slice(0, 3),
+          dimension: document.value.DimensionId?.value ?? 0,
           itemCount: listItems(document).length,
           isLocal: keyText === "~local_player"
         });

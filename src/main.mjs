@@ -7,6 +7,7 @@ import { discoverWorlds, chooseWorldFolder, backupWorld, platformSummary, listBa
 import { listPlayers, getInventory, enchantItem, enchantBatch, repairEverything, removeEnchantment, restorePlayerRecord } from "./core/bedrock-db.mjs";
 import { ENCHANTMENTS, POWER_PRESETS } from "./core/enchantments.mjs";
 import { WEAPONS, weaponChoice } from "./core/weapons.mjs";
+import { scanStorage, editStorage } from "./core/storage.mjs";
 import { weaponSlots, giveWeapon } from "./core/bedrock-db.mjs";
 import { readPreferences, setPlayerAlias, setGuidedMode } from "./core/preferences.mjs";
 
@@ -82,6 +83,17 @@ async function makeEditBackup(world, request, action, details) {
 }
 
 function registerIpc() {
+  const ensureClosed = async () => {
+    if (await minecraftIsRunning()) throw new Error("Close Minecraft before opening storage.");
+  };
+  ipcMain.handle("storage:scan", async (event, worldId) => {
+    await ensureClosed();
+    return scanStorage(requireWorld(worldId).path, progress => {
+      if (!event.sender.isDestroyed()) event.sender.send("storage:progress", progress);
+    });
+  });
+  ipcMain.handle("storage:edit", (_event, request) =>
+    editStorage(requireWorld(request.worldId).path, request, ensureClosed));
   ipcMain.handle("app:bootstrap", async () => ({
     worlds: await refreshWorlds(),
     enchantments: ENCHANTMENTS,
@@ -167,7 +179,12 @@ function registerIpc() {
     if (await minecraftIsRunning()) throw new Error("Close Minecraft completely before undoing a change.");
     const world = requireWorld(worldId);
     const backup = (await listBackups(world.path)).find((entry) => entry.id === backupId);
-    if (!backup || !isBackupForWorld(world.path, backup.path) || !backup.playerId) throw new Error("That undo point is no longer available.");
+    if (!backup || !isBackupForWorld(world.path, backup.path)) throw new Error("That undo point is no longer available.");
+    if (backup.storageId) {
+      const result = await editStorage(world.path, { storageId: backup.storageId }, ensureClosed, backup.path);
+      return { ...result, message: `Restored contents of ${backup.playerName}.` };
+    }
+    if (!backup.playerId) throw new Error("Player backup unavailable.");
     await backupWorld(world.path, {
       action: `Before undo: ${backup.action}`,
       playerId: backup.playerId,

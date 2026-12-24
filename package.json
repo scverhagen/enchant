@@ -16,7 +16,7 @@
     "start": "electron .",
     "test": "node --test test/*.test.mjs",
     "test:ui": "electron test/preview.mjs",
-    "check:syntax": "node --check src/main.mjs && node --check src/core/bedrock-db.mjs && node --check src/core/enchantments.mjs && node --check src/core/nbt-items.mjs && node --check src/core/preferences.mjs && node --check src/core/worlds.mjs && node --check src/renderer/app.js",
+    "check:syntax": "node --check src/main.mjs && node --check src/preload.cjs && node --check src/core/bedrock-db.mjs && node --check src/core/enchantments.mjs && node --check src/core/nbt-items.mjs && node --check src/core/preferences.mjs && node --check src/core/worlds.mjs && node --check src/core/storage.mjs && node --check src/core/weapons.mjs && node --check src/renderer/art.js && node --check src/renderer/app.js",
     "check": "pnpm check:syntax && pnpm test",
     "verify:release": "node scripts/verify-release.mjs",
     "pack": "electron-builder --dir",

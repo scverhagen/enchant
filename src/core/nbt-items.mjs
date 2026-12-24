@@ -81,6 +81,7 @@ export function listItems(document) {
         name,
         displayName: name.replace(/^minecraft:/, "").split("_").map((word) => word[0]?.toUpperCase() + word.slice(1)).join(" "),
         count,
+        customName: String(item.tag?.value?.display?.value?.Name?.value ?? ""),
         damage: wearTag(item)?.value ?? 0,
         enchantments: readEnchantments(item),
         categories: classifyItem(name),

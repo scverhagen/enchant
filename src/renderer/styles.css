@@ -212,6 +212,19 @@ dialog form { padding: 26px; }
 .inventory-subtitle { color: var(--muted); font-size: 12px; margin: 10px 0 0; }
 .inventory-tools { display: flex; align-items: center; gap: 9px; margin-bottom: 5px; }
 .inventory-tools { flex-wrap:wrap; justify-content:flex-end; }
+#sourceTabs { margin: 12px 0 18px; }
+#sourceTabs button { font-size:14px; font-weight:600; }
+#storagePanel label.dialog-copy { display:grid; gap:5px; font-size:13px; }
+#storagePanel select { width:100%; color:var(--ink); background:var(--panel); padding:8px; border:1px solid var(--line); }
+#storageList { max-height:55vh; overflow:auto; }
+#storageList button { display:grid; gap:5px; width:100%; padding:12px; text-align:left; background:#121913; border:1px solid var(--line); cursor:pointer; overflow-wrap:anywhere; }
+#storageList button:hover, #storageList .active { background:#23321f; border-color:var(--acid); }
+#storageList small { color:#b2bea9; font-size:12px; }
+#storageList em { color:var(--acid); font-size:12px; }
+.storage-mode .journey { display:none; }
+.storage-mode .inventory-header h1 { font-size:36px; }
+.storage-mode #storageList button:focus-visible { outline-offset:-3px; }
+.storage-mode #inventorySubtitle { line-height:1.7; font-size:14px; }
 #giveButton { white-space:nowrap; }
 #weaponArt { margin:0; }
 #weaponArt svg { width:38px; }

@@ -15,7 +15,7 @@ Enchant Bedrock is a kid-friendly Windows desktop editor for Minecraft Bedrock p
 
 - Minecraft must be fully closed before a write.
 - The app makes a complete timestamped copy of the world before every edit.
-- The Undo & backups timeline can restore only the affected player from any app-created backup.
+- Undo restores the affected player record or the selected container's contents from its backup.
 - Undo creates another complete backup before restoring, so it is itself reversible.
 - Backups are stored in a sibling `.enchant-backups` directory under `minecraftWorlds`.
 - The renderer is sandboxed; filesystem and database access stay in Electron's main process.
@@ -43,6 +43,17 @@ pnpm dist
 The installer and block map are written to `dist/`. Generated artifacts, local preferences, backups, and Minecraft worlds are excluded from version control.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the full development and safety workflow.
+
+## Find and edit world storage
+
+Close Minecraft, open a world, then choose **Storage → Scan storage**. Progress counts database records and containers. Results stay in memory until you leave the world. Use **Rescan storage** after playing. If a record has changed since the scan, the editor stops the save.
+
+- Search across containers for an item, enchantment, name, dimension or coordinates. Select a result to see matching slots. Clear the item search to see everything in that container.
+- Choose a player with saved coordinates to put nearby containers first. Distances are in blocks within that player's dimension.
+- Open a chest, double chest, trapped chest, barrel, placed shulker box, hopper, dropper or dispenser. Use **Add weapon**, individual powers, bulk enchantments or repairs. Bulk actions apply to one open container at a time. Repairs include filtered slots.
+- Each save backs up the world. Undo replaces the selected container's contents, including both halves of a double chest. This replaces later changes to those slots. Other containers in the same chunk keep their current contents.
+
+Unopened loot tables are read-only. Nested boxes inside items and moving storage such as minecarts are outside this scan. Trapped chest detection uses saved terrain palettes when available. Missing terrain can leave a chest labeled as ordinary.
 
 ## Give a weapon
 
@@ -89,7 +100,7 @@ The installer is not commercially code-signed. Users may therefore see a Windows
 
 ## Current scope
 
-The editor handles the `Inventory`, `Armor`, `Offhand`, and `EnderChestInventory` lists in local and Xbox player LevelDB records. It intentionally does not edit active Realm/server data or arbitrary entities/containers.
+The editor handles local and Xbox player inventories and supported placed storage in local Bedrock saves. Active Realms and live server data are outside its scope.
 
 ## License
 

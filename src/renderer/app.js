@@ -85,6 +85,9 @@ function renderWorlds() {
 }
 
 function showWorlds() {
+  storageCache = previousPlayer = null;
+  $("storageSearch").value = "";
+  leaveStorage();
   $("toast").className = "toast";
   toastAction = null;
   state.world = state.player = null;
@@ -133,6 +136,7 @@ function renderPlayers() {
 }
 
 async function openPlayer(playerId) {
+  leaveStorage();
   const player = state.players.find((entry) => entry.id === playerId);
   if (!player) return;
   resetInventory();
@@ -158,6 +162,128 @@ async function openPlayer(playerId) {
   finally { setLoading(false); }
 }
 
+let storageCache = null;
+let activeBox = null;
+let previousPlayer = null;
+function sourceMode(storage) {
+  editorView.classList.toggle("storage-mode", storage);
+  $("storageTab").classList.toggle("active", storage);
+  $("playersTab").classList.toggle("active", !storage);
+  $("playerPanel").hidden = $("containerTabs").hidden = storage;
+  $("storagePanel").hidden = !storage;
+  $("sourceLabel").textContent = storage ? "WORLD STORAGE" : "PLAYER INVENTORY";
+  $("giveButton").textContent = storage ? "＋ Add weapon" : "＋ Give weapon";
+}
+function leaveStorage() {
+  activeBox = null;
+  sourceMode(false);
+}
+
+function openBox(box) {
+  resetInventory();
+  activeBox = box;
+  state.player = box;
+  state.items = box?.locked ? [] : box?.items ?? [];
+  $("nicknameButton").hidden = true;
+  $("playerTitle").textContent = box?.name ?? "World storage";
+  $("inventorySubtitle").textContent = box ? `${box.type} · ${box.location} · ${box.items.length} / ${box.capacity} slots` :
+    storageCache ? "Search all storage by item, power, container name, dimension or coordinates." :
+    "Scan this world to find chests, barrels, shulker boxes, hoppers, dispensers and droppers.";
+  renderItems();
+  $("giveButton").hidden = !box || box.locked;
+  if (!box || box.locked) {
+    $("itemEmpty").querySelector("h3").textContent = box ? "Open this loot container in Minecraft first." :
+      storageCache ? (storageCache.storage.length ? "Choose a container from the list" : "No supported storage found") : "Start with Scan storage";
+  }
+  renderStorage();
+}
+
+function renderStorage() {
+  const query = $("storageSearch").value.trim().toLowerCase();
+  const player = state.players.find(p => p.id === $("nearPlayer").value);
+  const rows = [];
+  for (const box of storageCache?.storage ?? []) {
+    const matches = query ? box.items.filter(i => matchesItem(i,query)) : [];
+    if (!matches.length && !`${box.name} ${box.type} ${box.location}`.toLowerCase().includes(query)) continue;
+    const distance = player && box.dimension === player.dimension ?
+      Math.hypot(...box.position.map((v,i) => v - player.position[i])) : Infinity;
+    rows.push({ box, distance, matches });
+  }
+  rows.sort((a,b) => a.distance - b.distance || a.box.name.localeCompare(b.box.name));
+  $("scanSummary").textContent = storageCache ?
+    `${rows.length} of ${storageCache.storage.length} containers · ${storageCache.scanned} records${storageCache.skipped ? ` · ${storageCache.skipped} unreadable` : ""}` :
+    "Close Minecraft first. Results stay here until you leave the world.";
+  $("storageList").innerHTML = rows.map(({box, distance, matches}, index) =>
+    `<button class="${activeBox === box ? "active" : ""}" data-storage="${index}" aria-pressed="${activeBox === box}">
+      <strong>${escapeHtml(box.name)}</strong>
+      <small>${escapeHtml(box.type)} · ${box.items.length}/${box.capacity}${Number.isFinite(distance) ? ` · ${Math.round(distance)} blocks` : ""}</small>
+      <small>${escapeHtml(box.location)}</small>
+      ${query && matches.length ? `<em>${escapeHtml(matches[0].displayName)} · ${matches.length} matching slots</em>` : ""}
+    </button>`).join("") || (storageCache && query ? "<p>No matches. Try a shorter name.</p>" : "");
+  $("storageList").querySelectorAll("button").forEach((button,i) => {
+    button.onclick = () => {
+      openBox(rows[i].box);
+      if (query && rows[i].matches.length) {
+        state.itemQuery = $("itemSearch").value = query;
+        renderItems();
+      }
+    };
+  });
+}
+
+function enterStorage() {
+  if (!editorView.classList.contains("storage-mode")) previousPlayer = state.player;
+  sourceMode(true);
+  const nearby = state.players.filter(p => p.position?.length === 3 && p.position.every(Number.isFinite));
+  $("nearPlayer").replaceChildren(new Option("Name only", ""), ...nearby.map(p => new Option(p.name,p.id)));
+  $("nearPlayer").value = nearby.find(p => p.id === previousPlayer?.id)?.id ?? "";
+  $("scanStorage").textContent = storageCache ? "Rescan storage" : "Scan storage";
+  openBox(activeBox);
+}
+$("storageTab").onclick = enterStorage;
+$("playersTab").onclick = () => {
+  if ($("storagePanel").hidden) return;
+  if (previousPlayer) return openPlayer(previousPlayer.id);
+  leaveStorage();
+  state.player = null;
+  resetInventory();
+  $("playerTitle").textContent = "Choose a player";
+  $("inventorySubtitle").textContent = "";
+  renderItems();
+};
+$("storageSearch").oninput = $("nearPlayer").onchange = renderStorage;
+api.onStorageProgress(({ scanned, found }) => {
+  $("loadingHint").textContent = `${scanned.toLocaleString()} records checked · ${found} containers found`;
+});
+$("scanStorage").onclick = async () => {
+  setLoading(true, "Scanning world storage…", "Looking through saved chunks in every dimension.");
+  try {
+    storageCache = await api.scanStorage(state.world.id);
+    $("storageSearch").value = "";
+    $("scanStorage").textContent = "Rescan storage";
+    openBox(null);
+  } catch (error) { toast(messageOf(error), {error:true}); }
+  finally { setLoading(false); }
+};
+
+function updateBox(result) {
+  const box = storageCache?.storage.find(b => b.id === result.storageId);
+  if (box) {
+    const { type, name } = box;
+    Object.assign(box, result.updated, { type, name });
+    box.items.forEach(item => { item.containerLabel = type; });
+    if (activeBox === box) openBox(box);
+    else renderStorage();
+  }
+}
+
+async function store(operation, request) {
+  const result = await api.editStorage({ ...request, operation, worldId: state.world.id,
+    storageId: activeBox.id, revision: activeBox.revision });
+  updateBox(result);
+  return result;
+}
+
 function resetInventory() {
   checked.clear();
   state.items = [];
@@ -179,7 +305,7 @@ $("gridView").onclick = () => setView(true);
 $("cardView").onclick = () => setView(false);
 
 function slotLayout(items, markup) {
-  const groups = [
+  const groups = activeBox ? [["Inventory", activeBox.type, 0, activeBox.capacity]] : [
     ["Inventory", "Hotbar", 0, 9], ["Inventory", "Backpack", 9, 27],
     ["Armor", "Armor", 0, 4], ["Offhand", "Offhand", 0, 1],
     ["EnderChestInventory", "Ender chest", 0, 27]
@@ -195,7 +321,7 @@ function slotLayout(items, markup) {
       remaining.delete(item);
       count++;
     }
-    if (!count) return "";
+    if (!count && !activeBox) return "";
     return `<section><h3>${title} <span>${count} / ${size}</span></h3><div class="rack">
       ${slots.map((html,i) => html || `<div class="vacant" aria-hidden="true">${first+i}</div>`).join("")}</div></section>`;
   });
@@ -203,27 +329,31 @@ function slotLayout(items, markup) {
   return rows.join("");
 }
 
+function matchesItem(item, query) {
+  return `${item.name} ${item.displayName} ${item.customName ?? ""} ${item.enchantments.map(e => e.name).join(" ")}`.toLowerCase().includes(query);
+}
+
 function renderItems() {
   const query = state.itemQuery.trim().toLowerCase();
   const visible = state.items.filter((item) =>
     (state.container === "all" || item.container === state.container) &&
-    `${item.name} ${item.displayName} ${item.enchantments.map(e => e.name).join(" ")}`.toLowerCase().includes(query));
+    matchesItem(item, query));
   shown = visible;
   $("allCount").textContent = state.items.length;
-  $("itemEmpty").style.display = visible.length ? "none" : "block";
+  $("itemEmpty").style.display = visible.length || (activeBox && !activeBox.locked && !query && visual) ? "none" : "block";
   if (!visible.length) {
     $("itemEmpty").querySelector("h3").textContent = !state.player ? "Select a player to see their items" :
-      !state.items.length ? "This player has no items yet" : query ? "No matches here. Try clearing your search." : "No items in this section";
+      !state.items.length ? (activeBox ? "Empty container" : "This player has no items yet") : query ? "No matches here. Try clearing your search." : "No items in this section";
   }
-  $("viewTools").hidden = !state.items.length;
-  $("giveButton").hidden = !state.player;
+  $("viewTools").hidden = !state.items.length && !activeBox;
+  $("giveButton").hidden = !state.player || !!activeBox?.locked;
   const worn = state.items.filter(item => item.damage).length;
   $("repairButton").disabled = !worn;
   $("repairButton").textContent = worn ? `⚒ Repair everything (${worn})` : "✓ No repairs needed";
   $("slotInfo").hidden = !visual || !visible.length;
   $("slotInfo").textContent = "Hover or focus a slot for details · Purple = enchanted · Amber = damaged";
   itemsGrid.classList.toggle("visual", visual);
-  const describe = item => [item.displayName, `${item.containerLabel} ${item.slot}`,
+  const describe = item => [item.customName, item.displayName, `${item.containerLabel} ${item.slot}`,
     ...item.enchantments.map(e => `${e.name} ${e.level}`), item.damage ? `${item.damage} durability lost` : ""].filter(Boolean).join(" · ");
   const markup = item => `
     <div class="slot">
@@ -400,13 +530,13 @@ $("giveButton").onclick = async () => {
   setLoading(true, "Looking for free slots…");
   try {
     const { id, name } = state.player;
-    const { slots, revision } = await api.weaponSlots(state.world.id, id);
+    const { slots, revision } = activeBox ?? await api.weaponSlots(state.world.id, id);
     weaponPlan = { worldId: state.world.id, playerId: id, playerName: name, revision };
-    $("weaponTitle").textContent = `Give to ${name}`;
-    $("weaponLocation").textContent = `${state.world.name} · ${slots.length ? slots.length + " free slots" : "Backpack full. Free a slot in Minecraft, then close the game and reopen this player."}`;
+    $("weaponTitle").textContent = activeBox ? `Add to ${name}` : `Give to ${name}`;
+    $("weaponLocation").textContent = `${activeBox?.location ?? state.world.name} · ${slots.length ? slots.length + " free slots" : "Full. Free a slot in Minecraft, close the game and reopen this world."}`;
     $("weaponOptions").hidden = $("giveConfirm").disabled = $("giveConfirm").hidden = !slots.length;
     if (slots.length) {
-      $("slotSelect").replaceChildren(...slots.map(s => new Option(`${s < 9 ? "Hotbar" : "Backpack"} ${s}`, s)));
+      $("slotSelect").replaceChildren(...slots.map(s => new Option(`${activeBox ? "Slot" : s < 9 ? "Hotbar" : "Backpack"} ${s}`, s)));
       $("weaponSelect").replaceChildren(...state.weapons.map(w => new Option(w.name, w.id)));
       chooseWeapon();
     } else $("weaponArt").replaceChildren();
@@ -424,16 +554,17 @@ $("weaponForm").onsubmit = async event => {
   $("giveConfirm").textContent = "Backing up and saving…";
   setLoading(true, "Backing up your world…");
   try {
-    const result = await api.giveWeapon({ ...weaponPlan, weaponId: weapon.id, slot, presetId: $("weaponPower").value || null });
+    const choice = { ...weaponPlan, weaponId: weapon.id, slot, presetId: $("weaponPower").value || null };
+    const result = activeBox ? await store("give", choice) : await api.giveWeapon(choice);
     $("weaponDialog").close();
-    await openPlayer(weaponPlan.playerId);
-    if (state.player) {
+    if (!activeBox) await openPlayer(weaponPlan.playerId);
+    if (!activeBox && state.player) {
       state.player.itemCount = state.items.length;
       renderPlayers();
       const added = state.items.find(i => i.container === "Inventory" && i.slot === slot);
       if (added) itemsGrid.querySelector(`[data-item-id="${added.id}"]`)?.focus();
     }
-    toast(`Gave ${weaponPlan.playerName} a ${weapon.name} in slot ${slot}.`,
+    toast(activeBox ? `Added ${weapon.name} to ${activeBox.name} · slot ${slot}.` : `Gave ${weaponPlan.playerName} a ${weapon.name} in slot ${slot}.`,
       { actionLabel: "Undo", action: () => undoBackup(result.backupId), duration: 12000 });
   } catch (error) { toast(messageOf(error), { error: true }); }
   finally { setLoading(false); $("giveConfirm").disabled = false; previewWeapon(); }
@@ -448,7 +579,7 @@ $("repairButton").onclick = () => {
   $("levelInput").disabled = $("enchantmentSelect").disabled = true;
   $("editKind").textContent = "REPAIR EVERYTHING";
   $("dialogItemName").textContent = state.player.name;
-  $("dialogItemLocation").textContent = `${state.world.name} · All containers, including hidden and unchecked slots`;
+  $("dialogItemLocation").textContent = activeBox ? `${activeBox.location} · All slots in this container` : `${state.world.name} · All containers, including hidden and unchecked slots`;
   $("batchSummary").textContent = `${batch.length} damaged · ${batch.reduce((n,i) => n + i.damage, 0)} durability to restore`;
   $("batchSummary").nextElementSibling.textContent = "All powers stay. One backup.";
   $("changes").innerHTML = batch.map(item => `<div class="change"><div><strong>${escapeHtml(item.displayName)}</strong>
@@ -464,7 +595,7 @@ $("bulkButton").onclick = () => {
   state.selectedItem = null;
   configureDialog(true);
   $("dialogItemName").textContent = `${state.player.name} · ${batch.length} slot${batch.length === 1 ? "" : "s"}`;
-  $("dialogItemLocation").textContent = state.world.name;
+  $("dialogItemLocation").textContent = activeBox?.location ?? state.world.name;
   renderCustomOptions();
   setPowerTab(state.guidedMode && batch.some(item => item.presetCount) ? "quick" : "custom");
   enchantDialog.showModal();
@@ -535,11 +666,12 @@ async function saveEnchant(event) {
         worldId: state.world.id, playerId: state.player.id, playerName: state.player.name,
         revision: batch[0].revision
       };
-      const result = repairing ? await api.repairEverything(request) : await api.enchantBatch({ ...request, edits });
+      const result = activeBox ? await store(repairing ? "repair" : "batch", repairing ? {} : { edits }) :
+        repairing ? await api.repairEverything(request) : await api.enchantBatch({ ...request, edits });
       enchantDialog.close();
       batch = null;
       checked.clear();
-      await openPlayer(state.player.id);
+      if (!activeBox) await openPlayer(state.player.id);
       toast(`${repairing ? "Repaired" : "Enchanted"} ${result.changed} slot${result.changed === 1 ? "" : "s"} for ${state.player?.name || "this player"}.`,
         { actionLabel: "Undo batch", action: () => undoBackup(result.backupId), duration: 12000 });
     } catch (error) { toast(messageOf(error), { error: true }); }
@@ -565,11 +697,12 @@ async function saveEnchant(event) {
   $("saveButton").textContent = "Making a backup...";
   setLoading(true, "Creating a safety backup...", "Then we will add the new power.");
   try {
-    const result = await api.enchantItem({ ...editRequestBase(), enchantments });
+    const request = { ...editRequestBase(), enchantments };
+    const result = activeBox ? await store("enchant", request) : await api.enchantItem(request);
     enchantDialog.close();
-    await reloadCurrentPlayer();
+    if (!activeBox) await reloadCurrentPlayer();
     state.backups = await api.listBackups(state.world.id);
-    toast(`${powerName} was added to ${state.selectedItem?.displayName ?? "the item"}!`, {
+    toast(`${powerName} was added to ${request.itemName}!`, {
       actionLabel: "Undo",
       action: () => undoBackup(result.backupId)
     });
@@ -582,9 +715,10 @@ async function removePower(enchantmentId) {
   if (!enchantment || !window.confirm(`Remove ${enchantment.name} from this item? A backup will be made first.`)) return;
   setLoading(true, `Removing ${enchantment.name}...`, "Making a safety backup first.");
   try {
-    const result = await api.removeEnchantment({ ...editRequestBase(), enchantmentId });
+    const request = { ...editRequestBase(), enchantmentId };
+    const result = activeBox ? await store("remove", request) : await api.removeEnchantment(request);
     enchantDialog.close();
-    await reloadCurrentPlayer();
+    if (!activeBox) await reloadCurrentPlayer();
     if (state.selectedItem) renderCurrentEnchantments();
     state.backups = await api.listBackups(state.world.id);
     toast(`${enchantment.name} was removed.`, { actionLabel: "Undo", action: () => undoBackup(result.backupId) });
@@ -645,13 +779,17 @@ async function undoBackup(backupId) {
   try {
     const backup = (await api.listBackups(state.world.id)).find(entry => entry.id === backupId);
     if (!backup) throw new Error("This backup is no longer available.");
-    if (!window.confirm(`Restore ${backup.playerName}'s entire player record to ${formatDate(backup.createdAt, true)}? Later progress for this player will be replaced. A new backup will be made first.`)) return;
+    const target = backup.storageId ? `contents of ${backup.playerName} at ${backup.itemName}` : `${backup.playerName}’s entire player record`;
+    if (!window.confirm(`Restore ${target} to ${formatDate(backup.createdAt, true)}? Later changes will be replaced. A new backup will be made first.`)) return;
     historyDialog.close();
     setLoading(true, "Undoing that change...", "Your current version is being backed up too.");
     const result = await api.undoBackup(state.world.id, backupId);
     state.backups = await api.listBackups(state.world.id);
-    state.players = await api.listPlayers(state.world.id);
-    await openPlayer(result.playerId);
+    if (result.storageId) updateBox(result);
+    else {
+      state.players = await api.listPlayers(state.world.id);
+      await openPlayer(result.playerId);
+    }
     toast(result.message);
   } catch (error) { toast(messageOf(error), { error: true }); }
   finally { setLoading(false); }
