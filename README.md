@@ -44,6 +44,10 @@ The installer and block map are written to `dist/`. Generated artifacts, local p
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the full development and safety workflow.
 
+## Give a weapon
+
+Close Minecraft, open the world and select a player. Choose **Give weapon**, pick a weapon and an empty hotbar or backpack slot, then optionally add a starting power. Review the preview and confirm. If the backpack is full, free a slot in Minecraft first. Undo restores the player's entire saved record from the backup.
+
 ## Inventory and repairs
 
 Use **Slots** to see occupied rows by location. Hover or focus an item for its name and powers. Purple marks enchanted gear and amber shows durability lost. **Details** switches to labeled cards. Some items share a generic block icon.

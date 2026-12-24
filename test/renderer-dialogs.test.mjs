@@ -13,8 +13,8 @@ test("every dialog dismiss control is a non-submitting button with an explicit c
   const dialogCount = [...html.matchAll(/<dialog\b/g)].length;
   const explicitCloseButtons = [...html.matchAll(/<button[^>]*type="button"[^>]*data-close-dialog[^>]*>/g)].length;
 
-  assert.equal(dialogCount, 4);
-  assert.equal(explicitCloseButtons, 8);
+  assert.equal(dialogCount, 5);
+  assert.equal(explicitCloseButtons, 10);
   assert.match(app, /querySelectorAll\("\[data-close-dialog\]"\)/);
   assert.match(app, /closest\("dialog"\)\?\.close\("cancel"\)/);
 });

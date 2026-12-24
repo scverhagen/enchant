@@ -2,6 +2,7 @@ import { app, BrowserWindow } from "electron";
 import { fileURLToPath } from "node:url";
 import { ENCHANTMENTS, POWER_PRESETS } from "../src/core/enchantments.mjs";
 import { listItems } from "../src/core/nbt-items.mjs";
+import { WEAPONS } from "../src/core/weapons.mjs";
 import assert from "node:assert/strict";
 
 app.disableHardwareAcceleration();
@@ -16,7 +17,7 @@ try {
   items[0].damage = 20;
   items[3].damage = 40;
   const fixture = { worlds: [{ name: "Test", id: "w", source: "test", modifiedAt: 0 }],
-    preferences: { guidedMode: true }, enchantments: ENCHANTMENTS,
+    preferences: { guidedMode: true }, enchantments: ENCHANTMENTS, weapons: WEAPONS.filter(w => w.id === "minecraft:stick"),
     presets: POWER_PRESETS.filter(p => items.some(item => item.categories.includes(p.categories[0]))).filter(p => ["cosmic-launch","yeet-stick","mega-armor","instant-miner","super-bow"].includes(p.id)), items };
   const win = new BrowserWindow({ show: false, width: 1040, height: 680, webPreferences: {
     preload: fileURLToPath(new URL("./preview-preload.cjs", import.meta.url)),
@@ -44,7 +45,15 @@ try {
   assert.equal(await run("document.getElementById('saveButton').disabled"), true);
   await run("document.querySelector('[data-close-dialog]').click()");
   assert.equal(await run("document.querySelector('dialog').open"), false);
-  console.log("Electron batch preview passed");
+  await run("document.getElementById('giveButton').click()");
+  assert.equal(await run("document.getElementById('weaponDialog').open"), true);
+  await run("document.getElementById('weaponPower').value='yeet-stick'; document.getElementById('weaponPower').onchange()");
+  assert.match(await run("document.getElementById('weaponPreview').textContent"), /Knockback 255/);
+  await run("document.getElementById('giveConfirm').click()");
+  assert.match(await run("document.getElementById('toastMessage').textContent"), /Stick in slot 6/);
+  await run("document.getElementById('giveButton').click()");
+  assert.equal(await run("document.getElementById('giveConfirm').disabled"), true);
+  console.log("Electron inventory preview passed");
   app.exit(0);
 } catch (error) {
   console.error(error);

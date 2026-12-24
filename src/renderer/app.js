@@ -216,6 +216,7 @@ function renderItems() {
       !state.items.length ? "This player has no items yet" : query ? "No matches here. Try clearing your search." : "No items in this section";
   }
   $("viewTools").hidden = !state.items.length;
+  $("giveButton").hidden = !state.player;
   const worn = state.items.filter(item => item.damage).length;
   $("repairButton").disabled = !worn;
   $("repairButton").textContent = worn ? `⚒ Repair everything (${worn})` : "✓ No repairs needed";
@@ -377,6 +378,66 @@ function configureDialog(bulk) {
   $("levelInput").value = "255";
   highlightLevel();
 }
+
+let weaponPlan;
+const selectedWeapon = () => state.weapons.find(w => w.id === $("weaponSelect").value);
+function previewWeapon() {
+  const weapon = selectedWeapon();
+  const power = weapon.powers.find(p => p.id === $("weaponPower").value);
+  $("weaponArt").innerHTML = itemArt(weapon.id);
+  const effects = power?.enchantments.map(e => `${enchantmentById(e.id).name} ${e.level}`).join(" · ");
+  $("weaponPreview").textContent = `${weapon.name} → ${$("slotSelect").selectedOptions[0].text}. ${effects || "No enchantments. You can add powers later."}`;
+  $("giveConfirm").textContent = `Give ${weapon.name}`;
+}
+function chooseWeapon() {
+  $("weaponPower").replaceChildren(new Option("No enchantments", ""),
+    ...selectedWeapon().powers.map(p => new Option(`${p.icon} ${p.name}`, p.id)));
+  previewWeapon();
+}
+$("weaponSelect").onchange = chooseWeapon;
+$("slotSelect").onchange = $("weaponPower").onchange = previewWeapon;
+$("giveButton").onclick = async () => {
+  setLoading(true, "Looking for free slots…");
+  try {
+    const { id, name } = state.player;
+    const { slots, revision } = await api.weaponSlots(state.world.id, id);
+    weaponPlan = { worldId: state.world.id, playerId: id, playerName: name, revision };
+    $("weaponTitle").textContent = `Give to ${name}`;
+    $("weaponLocation").textContent = `${state.world.name} · ${slots.length ? slots.length + " free slots" : "Backpack full. Free a slot in Minecraft, then close the game and reopen this player."}`;
+    $("weaponOptions").hidden = $("giveConfirm").disabled = $("giveConfirm").hidden = !slots.length;
+    if (slots.length) {
+      $("slotSelect").replaceChildren(...slots.map(s => new Option(`${s < 9 ? "Hotbar" : "Backpack"} ${s}`, s)));
+      $("weaponSelect").replaceChildren(...state.weapons.map(w => new Option(w.name, w.id)));
+      chooseWeapon();
+    } else $("weaponArt").replaceChildren();
+    setLoading(false);
+    $("weaponDialog").showModal();
+  } catch (error) { toast(messageOf(error), { error: true }); }
+  finally { setLoading(false); }
+};
+$("weaponForm").onsubmit = async event => {
+  event.preventDefault();
+  if ($("giveConfirm").disabled) return;
+  const weapon = selectedWeapon();
+  const slot = Number($("slotSelect").value);
+  $("giveConfirm").disabled = true;
+  $("giveConfirm").textContent = "Backing up and saving…";
+  setLoading(true, "Backing up your world…");
+  try {
+    const result = await api.giveWeapon({ ...weaponPlan, weaponId: weapon.id, slot, presetId: $("weaponPower").value || null });
+    $("weaponDialog").close();
+    await openPlayer(weaponPlan.playerId);
+    if (state.player) {
+      state.player.itemCount = state.items.length;
+      renderPlayers();
+      const added = state.items.find(i => i.container === "Inventory" && i.slot === slot);
+      if (added) itemsGrid.querySelector(`[data-item-id="${added.id}"]`)?.focus();
+    }
+    toast(`Gave ${weaponPlan.playerName} a ${weapon.name} in slot ${slot}.`,
+      { actionLabel: "Undo", action: () => undoBackup(result.backupId), duration: 12000 });
+  } catch (error) { toast(messageOf(error), { error: true }); }
+  finally { setLoading(false); $("giveConfirm").disabled = false; previewWeapon(); }
+};
 
 $("repairButton").onclick = () => {
   batch = state.items.filter(item => item.damage > 0);
@@ -657,6 +718,7 @@ $("modeToggle").addEventListener("click", async () => {
     state.worlds = data.worlds;
     state.enchantments = data.enchantments;
     state.presets = data.presets;
+    state.weapons = data.weapons;
     state.guidedMode = data.preferences.guidedMode;
     applyMode();
     renderWorlds();

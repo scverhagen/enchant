@@ -211,6 +211,13 @@ dialog form { padding: 26px; }
 .nickname-button:hover { border-color: var(--acid); color: var(--acid); }
 .inventory-subtitle { color: var(--muted); font-size: 12px; margin: 10px 0 0; }
 .inventory-tools { display: flex; align-items: center; gap: 9px; margin-bottom: 5px; }
+.inventory-tools { flex-wrap:wrap; justify-content:flex-end; }
+#giveButton { white-space:nowrap; }
+#weaponArt { margin:0; }
+#weaponArt svg { width:38px; }
+#weaponForm .form-grid { grid-template-columns: 1.3fr 1fr; }
+#weaponForm .power-choice { display:grid; gap:6px; margin:16px 0; font-size:13px; }
+#weaponPreview { display:block; font-size:13px; line-height:1.6; color:var(--acid); }
 .history-button { white-space: nowrap; padding: 10px 12px; }
 
 .item-card.has-powers { border-color: #405438; }

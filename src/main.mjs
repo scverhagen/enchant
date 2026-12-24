@@ -6,6 +6,8 @@ import { promisify } from "node:util";
 import { discoverWorlds, chooseWorldFolder, backupWorld, platformSummary, listBackups, isBackupForWorld } from "./core/worlds.mjs";
 import { listPlayers, getInventory, enchantItem, enchantBatch, repairEverything, removeEnchantment, restorePlayerRecord } from "./core/bedrock-db.mjs";
 import { ENCHANTMENTS, POWER_PRESETS } from "./core/enchantments.mjs";
+import { WEAPONS, weaponChoice } from "./core/weapons.mjs";
+import { weaponSlots, giveWeapon } from "./core/bedrock-db.mjs";
 import { readPreferences, setPlayerAlias, setGuidedMode } from "./core/preferences.mjs";
 
 // Electron's GPU compositor can paint a fully interactive window black on some
@@ -84,6 +86,7 @@ function registerIpc() {
     worlds: await refreshWorlds(),
     enchantments: ENCHANTMENTS,
     presets: POWER_PRESETS,
+    weapons: WEAPONS,
     preferences: await preferences(),
     platform: platformSummary()
   }));
@@ -95,6 +98,22 @@ function registerIpc() {
   });
   ipcMain.handle("players:list", async (_event, worldId) => playersWithAliases(worldId));
   ipcMain.handle("inventory:get", async (_event, worldId, playerId) => getInventory(requireWorld(worldId).path, playerId));
+  ipcMain.handle("weapons:slots", (_event, worldId, playerId) => weaponSlots(requireWorld(worldId).path, playerId));
+  ipcMain.handle("weapons:give", async (_event, request) => {
+    const { playerId, revision, slot } = request;
+    const world = requireWorld(request.worldId);
+    const { weapon, preset } = weaponChoice(request);
+    if (await minecraftIsRunning()) throw new Error("Close Minecraft before giving a weapon.");
+    const current = await weaponSlots(world.path, playerId);
+    if (revision !== current.revision || !current.slots.includes(slot)) {
+      throw new Error("Backpack changed. Close the picker and open it again.");
+    }
+    const backup = await makeEditBackup(world, { ...request, itemName: weapon.name, itemId: weapon.id },
+      `Gave ${weapon.name} · slot ${slot}`, preset?.enchantments ?? []);
+    if (await minecraftIsRunning()) throw new Error("Minecraft opened during backup. No items changed.");
+    await giveWeapon(world.path, playerId, revision, request);
+    return { backupId: Buffer.from(backup).toString("base64url") };
+  });
   async function saveBatch(request, repair) {
     if (await minecraftIsRunning()) throw new Error("Close Minecraft completely before editing a world.");
     const world = requireWorld(request.worldId);

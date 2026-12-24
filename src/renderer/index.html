@@ -78,6 +78,7 @@
               <p class="inventory-subtitle" id="inventorySubtitle">Click any item to see its superpowers.</p>
             </div>
             <div class="inventory-tools">
+              <button class="primary" id="giveButton" hidden>＋ Give weapon</button>
               <button class="secondary history-button" id="historyButton"><span aria-hidden="true">&#8634;</span> Undo & backups</button>
               <label class="search item-search"><input type="search" id="itemSearch" placeholder="Find an item or power" aria-label="Search items and powers" /></label>
             </div>
@@ -108,6 +109,30 @@
         </section>
       </section>
     </main>
+
+    <dialog id="weaponDialog" aria-labelledby="weaponTitle">
+      <form id="weaponForm">
+        <div class="dialog-head">
+          <div id="weaponArt" class="item-icon"></div>
+          <div><p class="eyebrow">GIVE WEAPON</p><h2 id="weaponTitle"></h2></div>
+          <button class="icon-button" type="button" data-close-dialog aria-label="Close">&times;</button>
+        </div>
+        <p class="dialog-copy" id="weaponLocation"></p>
+        <div id="weaponOptions">
+          <div class="form-grid">
+            <label>Weapon<select id="weaponSelect"></select></label>
+            <label>Empty slot<select id="slotSelect"></select></label>
+          </div>
+          <label class="power-choice">Starting power<select id="weaponPower"></select></label>
+          <div class="preset-preview" id="weaponPreview" role="status"></div>
+          <p class="dialog-copy">Close Minecraft before saving. One backup covers the weapon and its powers.</p>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="secondary" data-close-dialog>Cancel</button>
+          <button type="submit" class="primary" id="giveConfirm">Give weapon</button>
+        </div>
+      </form>
+    </dialog>
 
     <dialog id="enchantDialog" class="power-dialog">
       <form method="dialog" id="enchantForm">

@@ -3,6 +3,7 @@ import nbt from "prismarine-nbt";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { ENCHANTMENT_NAMES } from "./enchantments.mjs";
+import { freeSlots, insertWeapon } from "./weapons.mjs";
 import { listItems, playerDisplayName, applyEnchantments, repairAll, removeEnchantment as removeEnchantmentFromDocument } from "./nbt-items.mjs";
 
 function isPlayerKey(buffer) {
@@ -73,6 +74,17 @@ export async function getInventory(worldPath, playerId) {
 
 function recordRevision(raw) {
   return createHash("sha256").update(raw).digest("hex");
+}
+
+export function weaponSlots(worldPath, playerId) {
+  return withDb(worldPath, false, async db => {
+    const raw = await db.get(playerKeyFromId(playerId));
+    return { revision: recordRevision(raw), slots: freeSlots(await parsePlayer(raw)) };
+  });
+}
+
+export function giveWeapon(worldPath, playerId, revision, choice) {
+  return updatePlayer(worldPath, playerId, revision, document => insertWeapon(document, choice));
 }
 
 export async function enchantBatch(worldPath, playerId, revision, edits) {

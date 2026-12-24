@@ -7,6 +7,53 @@ import { LevelDB } from "@8crafter/leveldb-zlib/node";
 import nbt from "prismarine-nbt";
 import { enchantBatch, enchantItem, getInventory, listPlayers, repairEverything, restorePlayerRecord } from "../src/core/bedrock-db.mjs";
 import { backupWorld, listBackups } from "../src/core/worlds.mjs";
+import { weaponSlots, giveWeapon } from "../src/core/bedrock-db.mjs";
+import { WEAPONS, freeSlots, insertWeapon } from "../src/core/weapons.mjs";
+
+test("give an enchanted weapon without overwriting a sparse backpack, then restore", async context => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "enchant-gift-"));
+  context.after(() => fs.rm(root, { recursive: true, force: true }));
+  const world = path.join(root, "world");
+  await seedWorld(world, nbt.writeUncompressed(playerDocument(), "little"));
+  const [player] = await listPlayers(world);
+  const plan = await weaponSlots(world, player.id);
+  assert.equal(plan.slots.length, 35);
+  assert.ok(!plan.slots.includes(4));
+  const choice = { slot: 0, weaponId: "minecraft:netherite_sword", presetId: "cosmic-launch" };
+  const give = change => giveWeapon(world, player.id, plan.revision, { ...choice, ...change });
+  await assert.rejects(give({ slot: 4 }), /occupied/);
+  await assert.rejects(give({ presetId: "yeet-stick" }), /valid/);
+  await assert.rejects(give({ weaponId: "minecraft:air" }), /valid/);
+  const backup = await backupWorld(world, { playerId: player.id });
+  await give();
+  await assert.rejects(give({ slot: 7 }), /changed/);
+  const [original, added] = await getInventory(world, player.id);
+  assert.equal(original.name, "minecraft:diamond_sword");
+  assert.equal(added.name, choice.weaponId);
+  assert.equal(added.slot, 0);
+  assert.equal(added.count, 1);
+  assert.deepEqual(added.enchantments.map(e => [e.id,e.level]), [[12,255]]);
+  await restorePlayerRecord(world, backup, player.id);
+  assert.deepEqual(await weaponSlots(world, player.id), plan);
+});
+
+test("empty, placeholder and full inventories support only unoccupied slots", () => {
+  const doc = playerDocument();
+  const list = doc.value.Inventory.value;
+  list.value = [];
+  list.type = "end";
+  insertWeapon(doc, { slot: 0, weaponId: "minecraft:bow" });
+  assert.equal(list.type, "compound");
+  assert.equal(list.value[0].Name.value, "minecraft:bow");
+  assert.equal(list.value[0].tag, undefined);
+  list.value.push({ Name: {type:"string",value:""}, Count: {type:"byte",value:0} });
+  for (let slot = 1; slot < 36; slot++) {
+    insertWeapon(doc, { slot, weaponId: WEAPONS[slot % WEAPONS.length].id });
+  }
+  assert.equal(list.value.length, 36);
+  assert.deepEqual(freeSlots(doc), []);
+  assert.throws(() => insertWeapon(doc, { slot: 35, weaponId: "minecraft:bow" }), /occupied/);
+});
 
 function playerDocument() {
   return {
