@@ -82,11 +82,11 @@ Run `pnpm test:ui` to exercise the interface with synthetic items in a hidden wi
 - **Release** runs when a `vMAJOR.MINOR.PATCH` tag is pushed. The tag must exactly match the version in `package.json`; the workflow repeats all checks, builds the installer, creates `SHA256SUMS.txt`, and publishes the files in a GitHub Release.
 - **Dependabot** checks npm and GitHub Actions dependencies weekly.
 
-To release package version `0.3.1` after its release commit is on the default branch:
+After updating `package.json` and adding a matching version heading to `CHANGELOG.md`, push the release commit and its tag. For example, for version `0.4.0` run
 
 ```powershell
-git tag v0.3.1
-git push origin v0.3.1
+git tag v0.4.0
+git push --atomic origin HEAD:master refs/tags/v0.4.0
 ```
 
 The installer is not commercially code-signed. Users may therefore see a Windows SmartScreen warning even when its SHA-256 checksum matches the release checksum file.

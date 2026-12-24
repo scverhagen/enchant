@@ -13,7 +13,7 @@ body:
     attributes:
       label: Enchant Bedrock version
       description: The version shown by the installer or release name.
-      placeholder: 0.3.1
+      placeholder: 0.4.0
     validations:
       required: true
 

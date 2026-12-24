@@ -44,6 +44,6 @@ Explain the user-facing behavior, safety implications, and verification performe
 1. Update `version` in `package.json` and update the lockfile when needed.
 2. Run `pnpm check` and `pnpm dist` locally.
 3. Commit and merge the release changes.
-4. Create and push an exact matching tag, such as `v0.3.1` for package version `0.3.1`.
+4. Create and push an exact matching tag, such as `v0.4.0` for package version `0.4.0`.
 
 The Release workflow rejects mismatched tags, runs all checks, builds the installer, creates a SHA-256 checksum file, and publishes the assets to a GitHub Release.

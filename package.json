@@ -1,6 +1,6 @@
 {
   "name": "enchant-bedrock",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "A kid-friendly, safe offline inventory and power-up editor for Minecraft Bedrock worlds on Windows.",
   "author": "Enchant Bedrock contributors",
   "private": true,
@@ -46,6 +46,7 @@
       "target": "nsis"
     },
     "nsis": {
+      "artifactName": "Enchant-Bedrock-Setup-${version}.${ext}",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true

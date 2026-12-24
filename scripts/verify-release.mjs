@@ -7,7 +7,7 @@ const packageJson = JSON.parse(fs.readFileSync(path.join(repositoryRoot, "packag
 const tag = process.argv[2] || process.env.GITHUB_REF_NAME;
 
 if (!tag) {
-  throw new Error("Pass a release tag, for example: pnpm verify:release v0.3.1");
+  throw new Error("Pass a release tag, for example: pnpm verify:release v0.4.0");
 }
 
 const expected = `v${packageJson.version}`;

@@ -1,6 +1,16 @@
 # Changelog
 
-All notable user-facing changes will be recorded here. GitHub Releases also contain commit-derived release notes.
+All notable user-facing changes will be recorded here.
+
+## 0.4.0
+
+Download **Enchant-Bedrock-Setup-0.4.0.exe** for Windows. Close Minecraft before editing. The installer is unsigned, so Windows may show a SmartScreen warning.
+
+- Browse visual inventory slots or switch to detailed item cards.
+- Preview bulk enchantments, keep stronger powers, and repair damaged equipment in one operation.
+- Give a player one of 17 weapons with optional starting powers.
+- Search placed storage across dimensions, find containers near a player, and edit both halves of double chests.
+- Undo storage edits without rolling back other containers. Player undo restores the entire player record.
 
 ## 0.3.1
 
