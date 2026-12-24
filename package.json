@@ -24,12 +24,12 @@
   },
   "dependencies": {
     "@8crafter/leveldb-zlib": "2.0.0-alpha.1",
-    "mcbe-leveldb": "1.21.0",
-    "prismarine-nbt": "2.7.0"
+    "mcbe-leveldb": "1.31.0",
+    "prismarine-nbt": "2.8.0"
   },
   "devDependencies": {
-    "electron": "^39.2.7",
-    "electron-builder": "^26.0.12"
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
   },
   "build": {
     "appId": "com.enchantbedrock.app",
