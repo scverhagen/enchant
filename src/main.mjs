@@ -1,4 +1,5 @@
-import { app, BrowserWindow, dialog, ipcMain } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
+import { checkForUpdate, downloadInstaller, verifyInstaller } from "./core/updates.mjs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFile } from "node:child_process";
@@ -6,7 +7,7 @@ import { promisify } from "node:util";
 import { discoverWorlds, chooseWorldFolder, backupWorld, platformSummary, listBackups, isBackupForWorld } from "./core/worlds.mjs";
 import { listPlayers, getInventory, enchantItem, enchantBatch, repairEverything, removeEnchantment, restorePlayerRecord } from "./core/bedrock-db.mjs";
 import { ENCHANTMENTS, POWER_PRESETS } from "./core/enchantments.mjs";
-import { WEAPONS, weaponChoice } from "./core/weapons.mjs";
+import { WEAPONS, ARMOR, AMMO, weaponChoice } from "./core/weapons.mjs";
 import { scanStorage, editStorage } from "./core/storage.mjs";
 import { weaponSlots, giveWeapon } from "./core/bedrock-db.mjs";
 import { readPreferences, setPlayerAlias, setGuidedMode } from "./core/preferences.mjs";
@@ -82,7 +83,47 @@ async function makeEditBackup(world, request, action, details) {
   });
 }
 
+function registerUpdates() {
+  let offer, file, busy = false;
+  ipcMain.handle("updates:action", async (event, action) => {
+    const window = BrowserWindow.fromWebContents(event.sender);
+    if (!window || busy || !app.isPackaged || process.platform !== "win32") return null;
+    busy = true;
+    try {
+      if (action === "check" && !file) offer = await checkForUpdate(app.getVersion());
+      if (!offer) return null;
+      if (action === "download" && !file) {
+        file = await downloadInstaller(offer, app.getPath("temp"), percent => {
+          if (!window.isDestroyed()) {
+            window.setProgressBar(percent / 100);
+            event.sender.send("updates:progress", percent);
+          }
+        });
+      }
+      if (action === "install" && file) {
+        const { response } = await dialog.showMessageBox(window, {
+          type: "question", buttons: ["Install and close", "Later"], cancelId: 1, defaultId: 1,
+          message: `Install Enchant Bedrock ${offer.version}?`,
+          detail: "This closes the editor and starts Windows Setup. The installer is unsigned. Windows may show a SmartScreen warning."
+        });
+        if (response === 0) {
+          try { await verifyInstaller(file, offer); }
+          catch (error) { file = null; throw error; }
+          const error = await shell.openPath(file);
+          if (error) throw new Error("Could not start Windows Setup.");
+          app.quit();
+        }
+      }
+      return { version: offer.version, size: offer.size, ready: Boolean(file) };
+    } finally {
+      busy = false;
+      if (!window.isDestroyed()) window.setProgressBar(-1);
+    }
+  });
+}
+
 function registerIpc() {
+  registerUpdates();
   const ensureClosed = async () => {
     if (await minecraftIsRunning()) throw new Error("Close Minecraft before opening storage.");
   };
@@ -95,10 +136,14 @@ function registerIpc() {
   ipcMain.handle("storage:edit", (_event, request) =>
     editStorage(requireWorld(request.worldId).path, request, ensureClosed));
   ipcMain.handle("app:bootstrap", async () => ({
+    installedVersion: app.getVersion(),
+    updatesEnabled: app.isPackaged && process.platform === "win32",
     worlds: await refreshWorlds(),
     enchantments: ENCHANTMENTS,
     presets: POWER_PRESETS,
     weapons: WEAPONS,
+    armor: ARMOR,
+    arrows: AMMO,
     preferences: await preferences(),
     platform: platformSummary()
   }));
@@ -114,14 +159,14 @@ function registerIpc() {
   ipcMain.handle("weapons:give", async (_event, request) => {
     const { playerId, revision, slot } = request;
     const world = requireWorld(request.worldId);
-    const { weapon, preset } = weaponChoice(request);
-    if (await minecraftIsRunning()) throw new Error("Close Minecraft before giving a weapon.");
+    const { weapon, preset, quantity, itemId } = weaponChoice(request);
+    if (await minecraftIsRunning()) throw new Error("Close Minecraft before giving an item.");
     const current = await weaponSlots(world.path, playerId);
     if (revision !== current.revision || !current.slots.includes(slot)) {
       throw new Error("Backpack changed. Close the picker and open it again.");
     }
-    const backup = await makeEditBackup(world, { ...request, itemName: weapon.name, itemId: weapon.id },
-      `Gave ${weapon.name} · slot ${slot}`, preset?.enchantments ?? []);
+    const backup = await makeEditBackup(world, { ...request, itemName: weapon.name, itemId },
+      `Gave ${quantity} × ${weapon.name} · slot ${slot}`, preset?.enchantments ?? []);
     if (await minecraftIsRunning()) throw new Error("Minecraft opened during backup. No items changed.");
     await giveWeapon(world.path, playerId, revision, request);
     return { backupId: Buffer.from(backup).toString("base64url") };

@@ -8,7 +8,38 @@ import nbt from "prismarine-nbt";
 import { enchantBatch, enchantItem, getInventory, listPlayers, repairEverything, restorePlayerRecord } from "../src/core/bedrock-db.mjs";
 import { backupWorld, listBackups } from "../src/core/worlds.mjs";
 import { weaponSlots, giveWeapon } from "../src/core/bedrock-db.mjs";
-import { WEAPONS, freeSlots, insertWeapon } from "../src/core/weapons.mjs";
+import { WEAPONS, ARMOR, AMMO, freeSlots, insertWeapon } from "../src/core/weapons.mjs";
+
+test("give armor with a power and a tipped arrow stack without equipping over worn items", async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "enchant-armor-"));
+  t.after(() => fs.rm(root, {recursive:true,force:true}));
+  const doc = playerDocument();
+  doc.value.Armor = structuredClone(doc.value.Inventory);
+  doc.value.Armor.value.value[0].Name.value = "minecraft:iron_helmet";
+  const world = path.join(root, "world");
+  await seedWorld(world, nbt.writeUncompressed(doc, "little"));
+  const [player] = await listPlayers(world);
+  const give = async choice => giveWeapon(world,player.id,(await weaponSlots(world,player.id)).revision,choice);
+  await give({slot:0,weaponId:"minecraft:diamond_boots",presetId:"mega-armor"});
+  await give({slot:1,weaponId:"arrow-26",quantity:32});
+  const items = await getInventory(world,player.id);
+  assert.equal(items.find(i=>i.container==="Armor").name,"minecraft:iron_helmet");
+  assert.ok(items.find(i=>i.name==="minecraft:diamond_boots").enchantments.length);
+  const arrow = items.find(i=>i.name==="minecraft:arrow");
+  assert.equal(arrow.count,32);
+  assert.equal(arrow.displayName,"Arrow of Poison");
+  assert.equal(arrow.damage,0);
+  for (const quantity of [0,65,1.5]) await assert.rejects(give({slot:2,weaponId:"arrow-0",quantity}),/arrows/);
+  assert.equal(ARMOR.length,27);
+  for (const arrow of AMMO) {
+    const fresh = playerDocument();
+    insertWeapon(fresh,{slot:0,weaponId:arrow.id,quantity:64});
+    const stack = fresh.value.Inventory.value.value.at(-1);
+    assert.deepEqual(stack.Damage,nbt.short(arrow.damage));
+    assert.deepEqual(stack.Count,nbt.byte(64));
+    assert.equal(stack.Name.value,"minecraft:arrow");
+  }
+});
 
 test("give an enchanted weapon without overwriting a sparse backpack, then restore", async context => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "enchant-gift-"));

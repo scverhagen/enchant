@@ -1,6 +1,7 @@
 // Original 16-unit silhouettes. Only fixed paths and palette values enter the SVG.
 const itemArt = (() => {
   const shapes = {
+    arrow: "M9 2H15V8L13 6L6 13V15H2V11H4L11 4Z",
     sword: "M7 11L5 9V8L11 2H14V5L8 11Z M3 8H5V10H7V12H9V14H7V13H5V11H3Z",
     pickaxe: "M3 3H5V2H11V3H13V5H14V11H13V9H12V7H10V5H7V4H3Z",
     axe: "M4 3H10V2H12V4H14V10H11V9H9V7H7V5H4Z",

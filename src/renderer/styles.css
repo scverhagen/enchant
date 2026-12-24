@@ -168,6 +168,14 @@ dialog form { padding: 26px; }
 
 /* Guided experience */
 .top-actions { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+#checkUpdates { font-size:12px; white-space:nowrap; }
+#currentWorldName { max-width:18vw; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+#updateBar { display:flex; gap:16px; align-items:center; justify-content:center; padding:12px 24px; background:#1b2819; border-bottom:1px solid #47603d; font-size:14px; }
+#updateBar .primary { padding:8px 14px; }
+@media (max-width:1200px) {
+  .top-actions .safety { display:none; }
+  .topbar .world-switcher { margin-left:18px; }
+}
 .top-actions .safety { margin-left: 4px; }
 .mode-toggle, .round-button { height: 34px; border: 1px solid var(--line); background: #121813; cursor: pointer; }
 .mode-toggle { display: flex; align-items: center; gap: 7px; border-radius: 18px; padding: 0 13px; color: #cbd2c7; font-size: 11px; }
@@ -227,6 +235,9 @@ dialog form { padding: 26px; }
 .storage-mode #inventorySubtitle { line-height:1.7; font-size:14px; }
 #giveButton { white-space:nowrap; }
 #weaponArt { margin:0; }
+#giftKinds { grid-template-columns:repeat(3,1fr); }
+#giftKinds button { font-size:14px; }
+#arrowCount { padding:9px; color:var(--ink); background:#0d120e; border:1px solid var(--line); }
 #weaponArt svg { width:38px; }
 #weaponForm .form-grid { grid-template-columns: 1.3fr 1fr; }
 #weaponForm .power-choice { display:grid; gap:6px; margin:16px 0; font-size:13px; }

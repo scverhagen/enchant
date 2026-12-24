@@ -1,7 +1,12 @@
 const { contextBridge } = require("electron");
 const data = JSON.parse(decodeURIComponent(process.argv.find(arg => arg.startsWith("--fixture=")).slice(10)));
 contextBridge.exposeInMainWorld("enchantAPI", {
-  bootstrap: async () => data,
+  bootstrap: async () => ({ ...data, updatesEnabled: true, installedVersion: "0.4.0" }),
+  onUpdateProgress: () => {},
+  updateAction: async action => {
+    if (action === "install") throw new Error("Preview must never launch setup");
+    return {version:"0.5.0",size:1048576,ready:action==="download"};
+  },
   onStorageProgress: () => {},
   scanStorage: async () => ({scanned:50,skipped:0,storage:[
     {id:"far",name:"A barrel",type:"Barrel",capacity:27,position:[80,0,0],dimension:0,location:"Overworld",items:[],slots:[0]},

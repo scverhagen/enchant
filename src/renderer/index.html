@@ -19,6 +19,7 @@
         <button class="text-button" id="changeWorldButton">Change world</button>
       </div>
       <div class="top-actions">
+        <button class="text-button" id="checkUpdates" hidden>Check for updates</button>
         <button class="mode-toggle" id="modeToggle" aria-pressed="true" title="Switch between Guided and Advanced mode">
           <span aria-hidden="true">&#10024;</span><span id="modeLabel">Guided mode</span>
         </button>
@@ -26,6 +27,11 @@
         <div class="safety"><span class="shield">&#9671;</span> Auto-backup on</div>
       </div>
     </header>
+    <aside id="updateBar" hidden aria-label="App updates">
+      <span id="updateText" role="status"></span>
+      <button class="primary" id="updateAction" hidden></button>
+      <button class="text-button" id="updateLater">Later</button>
+    </aside>
 
     <main>
       <section class="view active" id="worldsView">
@@ -93,7 +99,7 @@
               <p class="inventory-subtitle" id="inventorySubtitle">Click any item to see its superpowers.</p>
             </div>
             <div class="inventory-tools">
-              <button class="primary" id="giveButton" hidden>＋ Give weapon</button>
+              <button class="primary" id="giveButton" hidden>＋ Give item</button>
               <button class="secondary history-button" id="historyButton"><span aria-hidden="true">&#8634;</span> Undo & backups</button>
               <label class="search item-search"><input type="search" id="itemSearch" placeholder="Find an item or power" aria-label="Search items and powers" /></label>
             </div>
@@ -129,22 +135,28 @@
       <form id="weaponForm">
         <div class="dialog-head">
           <div id="weaponArt" class="item-icon"></div>
-          <div><p class="eyebrow">GIVE WEAPON</p><h2 id="weaponTitle"></h2></div>
+          <div><p class="eyebrow">GIVE ITEM</p><h2 id="weaponTitle"></h2></div>
           <button class="icon-button" type="button" data-close-dialog aria-label="Close">&times;</button>
         </div>
         <p class="dialog-copy" id="weaponLocation"></p>
         <div id="weaponOptions">
+          <div id="giftKinds" class="power-tabs" aria-label="Item category">
+            <button type="button" data-kind="weapons">Weapons</button>
+            <button type="button" data-kind="armor">Armor</button>
+            <button type="button" data-kind="arrows">Arrows</button>
+          </div>
           <div class="form-grid">
-            <label>Weapon<select id="weaponSelect"></select></label>
+            <label>Item<select id="weaponSelect"></select></label>
             <label>Empty slot<select id="slotSelect"></select></label>
           </div>
           <label class="power-choice">Starting power<select id="weaponPower"></select></label>
+          <label class="power-choice" hidden>Quantity (1–64)<input type="number" id="arrowCount" min="1" max="64" required value="64" /></label>
           <div class="preset-preview" id="weaponPreview" role="status"></div>
-          <p class="dialog-copy">Close Minecraft before saving. One backup covers the weapon and its powers.</p>
+          <p class="dialog-copy">Close Minecraft before saving. We’ll make a backup before adding the item.</p>
         </div>
         <div class="dialog-actions">
           <button type="button" class="secondary" data-close-dialog>Cancel</button>
-          <button type="submit" class="primary" id="giveConfirm">Give weapon</button>
+          <button type="submit" class="primary" id="giveConfirm">Give item</button>
         </div>
       </form>
     </dialog>
@@ -239,7 +251,7 @@
           <div><span>2</span><p><strong>Choose Players or Storage.</strong><br />Scan storage to find items in containers. Pick a player to see which containers are closest in their dimension.</p></div>
           <div><span>3</span><p><strong>Click an item or check several slots.</strong><br />Enchant all previews the visible items. Smart loadout matches powers to gear. Manual applies your choice to every selected slot.</p></div>
         </div>
-        <div class="parent-note"><span aria-hidden="true">&#128737;</span><p><strong>Built-in safety</strong><br />The app works offline, blocks edits while Minecraft is running, and makes a full backup before each change.</p></div>
+          <div class="parent-note"><span aria-hidden="true">&#128737;</span><p><strong>Built-in safety</strong><br />Editing works offline. The Windows app checks GitHub for updates on startup. World and player data stay on this PC.</p></div>
         <div class="dialog-actions"><button class="primary" type="button" data-close-dialog>Got it!</button></div>
       </form>
     </dialog>

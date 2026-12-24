@@ -1,4 +1,5 @@
 import { ENCHANTMENT_NAMES, classifyItem, presetsForItem, recommendedEnchantments } from "./enchantments.mjs";
+import { ARROWS } from "./arrows.mjs";
 
 export const CONTAINERS = [
   ["Inventory", "Inventory"],
@@ -79,7 +80,8 @@ export function listItems(document) {
         index,
         slot: Number(tagValue(item.Slot, index)),
         name,
-        displayName: name.replace(/^minecraft:/, "").split("_").map((word) => word[0]?.toUpperCase() + word.slice(1)).join(" "),
+        displayName: name === "minecraft:arrow" ? ARROWS.get(tagValue(item.Damage, 0)) ?? "Tipped Arrow" :
+          name.replace(/^minecraft:/, "").split("_").map((word) => word[0]?.toUpperCase() + word.slice(1)).join(" "),
         count,
         customName: String(item.tag?.value?.display?.value?.Name?.value ?? ""),
         damage: wearTag(item)?.value ?? 0,

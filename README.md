@@ -50,14 +50,14 @@ Close Minecraft, open a world, then choose **Storage → Scan storage**. Progres
 
 - Search across containers for an item, enchantment, name, dimension or coordinates. Select a result to see matching slots. Clear the item search to see everything in that container.
 - Choose a player with saved coordinates to put nearby containers first. Distances are in blocks within that player's dimension.
-- Open a chest, double chest, trapped chest, barrel, placed shulker box, hopper, dropper or dispenser. Use **Add weapon**, individual powers, bulk enchantments or repairs. Bulk actions apply to one open container at a time. Repairs include filtered slots.
+- Open a chest, double chest, trapped chest, barrel, placed shulker box, hopper, dropper or dispenser. Use **Add item**, individual powers, bulk enchantments or repairs. Bulk actions apply to one open container at a time. Repairs include filtered slots.
 - Each save backs up the world. Undo replaces the selected container's contents, including both halves of a double chest. This replaces later changes to those slots. Other containers in the same chunk keep their current contents.
 
 Unopened loot tables are read-only. Nested boxes inside items and moving storage such as minecarts are outside this scan. Trapped chest detection uses saved terrain palettes when available. Missing terrain can leave a chest labeled as ordinary.
 
-## Give a weapon
+## Give equipment and arrows
 
-Close Minecraft, open the world and select a player. Choose **Give weapon**, pick a weapon and an empty hotbar or backpack slot, then optionally add a starting power. Review the preview and confirm. If the backpack is full, free a slot in Minecraft first. Undo restores the player's entire saved record from the backup.
+Close Minecraft, open the world and select a player. Choose **Give item**, then **Weapons**, **Armor** or **Arrows**. Pick a free hotbar or backpack slot. Weapons and armor can start with a power. Armor goes into the chosen slot and leaves worn gear alone. For arrows, choose a type and a stack size from 1 to 64. Review the preview and confirm. If the backpack is full, free a slot in Minecraft first. Undo restores the player's entire saved record from the backup.
 
 ## Inventory and repairs
 
@@ -75,6 +75,12 @@ Close Minecraft and select a player. **Enchant all** covers every occupied slot,
 Review the slot list before saving. Both modes keep stronger powers and unrelated enchantments. One backup covers the entire batch. Undo restores the whole player record, including other progress since the backup.
 
 Run `pnpm test:ui` to exercise the interface with synthetic items in a hidden window.
+
+## App updates
+
+On startup the packaged Windows app checks the latest public stable release on GitHub. Use **Check for updates** to retry or reopen a dismissed offer. Choose **Download**, then **Install update** and confirm to close the editor and launch Windows Setup. Windows may display a warning because the installer is unsigned.
+
+The app verifies the versioned installer against GitHub's published file size and SHA-256 digest before offering installation and again before launching it. This checks file integrity and relies on the security of the GitHub release account. No world or player information is sent. Editing works offline. Existing versions without this feature need one manual upgrade.
 
 ## GitHub automation
 

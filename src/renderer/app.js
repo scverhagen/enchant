@@ -27,7 +27,7 @@ function escapeHtml(value) {
 }
 
 function setLoading(active, text = "Reading world...", hint = "This can take a moment for big worlds.") {
-  document.querySelectorAll("main, header, dialog, #toast").forEach(node => { node.inert = active; });
+  document.querySelectorAll("main, header, dialog, #toast, #updateBar").forEach(node => { node.inert = active; });
   $("loading").hidden = !active;
   $("loadingText").textContent = text;
   $("loadingHint").textContent = hint;
@@ -172,7 +172,7 @@ function sourceMode(storage) {
   $("playerPanel").hidden = $("containerTabs").hidden = storage;
   $("storagePanel").hidden = !storage;
   $("sourceLabel").textContent = storage ? "WORLD STORAGE" : "PLAYER INVENTORY";
-  $("giveButton").textContent = storage ? "＋ Add weapon" : "＋ Give weapon";
+  $("giveButton").textContent = storage ? "＋ Add item" : "＋ Give item";
 }
 function leaveStorage() {
   activeBox = null;
@@ -510,14 +510,37 @@ function configureDialog(bulk) {
 }
 
 let weaponPlan;
-const selectedWeapon = () => state.weapons.find(w => w.id === $("weaponSelect").value);
+let giftKind = "weapons";
+const selectedWeapon = () => state[giftKind].find(w => w.id === $("weaponSelect").value);
+function chooseKind(kind) {
+  giftKind = kind;
+  for (const button of $("giftKinds").children) {
+    button.classList.toggle("active",button.dataset.kind === kind);
+    button.setAttribute("aria-pressed",String(button.dataset.kind === kind));
+  }
+  $("weaponSelect").replaceChildren(...state[kind].map(w => new Option(w.name,w.id)));
+  $("weaponPower").parentElement.hidden = kind === "arrows";
+  $("arrowCount").disabled = $("arrowCount").parentElement.hidden = kind !== "arrows";
+  chooseWeapon();
+}
+for (const button of $("giftKinds").children) button.onclick = () => chooseKind(button.dataset.kind);
+$("arrowCount").oninput = previewWeapon;
 function previewWeapon() {
   const weapon = selectedWeapon();
   const power = weapon.powers.find(p => p.id === $("weaponPower").value);
-  $("weaponArt").innerHTML = itemArt(weapon.id);
+  const arrows = giftKind === "arrows";
+  $("weaponArt").innerHTML = itemArt(arrows ? "minecraft:arrow" : weapon.id);
+  const verb = activeBox ? "Add" : "Give";
+  if (arrows) {
+    const count = $("arrowCount").valueAsNumber;
+    $("weaponPreview").textContent = $("arrowCount").validity.valid ?
+      `${count} × ${weapon.name} → ${$("slotSelect").selectedOptions[0].text}` : "Choose a whole number from 1 to 64.";
+    $("giveConfirm").textContent = `${verb} arrows`;
+    return;
+  }
   const effects = power?.enchantments.map(e => `${enchantmentById(e.id).name} ${e.level}`).join(" · ");
   $("weaponPreview").textContent = `${weapon.name} → ${$("slotSelect").selectedOptions[0].text}. ${effects || "No enchantments. You can add powers later."}`;
-  $("giveConfirm").textContent = `Give ${weapon.name}`;
+  $("giveConfirm").textContent = `${verb} ${weapon.name}`;
 }
 function chooseWeapon() {
   $("weaponPower").replaceChildren(new Option("No enchantments", ""),
@@ -537,8 +560,8 @@ $("giveButton").onclick = async () => {
     $("weaponOptions").hidden = $("giveConfirm").disabled = $("giveConfirm").hidden = !slots.length;
     if (slots.length) {
       $("slotSelect").replaceChildren(...slots.map(s => new Option(`${activeBox ? "Slot" : s < 9 ? "Hotbar" : "Backpack"} ${s}`, s)));
-      $("weaponSelect").replaceChildren(...state.weapons.map(w => new Option(w.name, w.id)));
-      chooseWeapon();
+      $("arrowCount").value = "64";
+      chooseKind("weapons");
     } else $("weaponArt").replaceChildren();
     setLoading(false);
     $("weaponDialog").showModal();
@@ -554,7 +577,8 @@ $("weaponForm").onsubmit = async event => {
   $("giveConfirm").textContent = "Backing up and saving…";
   setLoading(true, "Backing up your world…");
   try {
-    const choice = { ...weaponPlan, weaponId: weapon.id, slot, presetId: $("weaponPower").value || null };
+    const quantity = giftKind === "arrows" ? $("arrowCount").valueAsNumber : 1;
+    const choice = { ...weaponPlan, weaponId: weapon.id, slot, quantity, presetId: $("weaponPower").value || null };
     const result = activeBox ? await store("give", choice) : await api.giveWeapon(choice);
     $("weaponDialog").close();
     if (!activeBox) await openPlayer(weaponPlan.playerId);
@@ -564,7 +588,7 @@ $("weaponForm").onsubmit = async event => {
       const added = state.items.find(i => i.container === "Inventory" && i.slot === slot);
       if (added) itemsGrid.querySelector(`[data-item-id="${added.id}"]`)?.focus();
     }
-    toast(activeBox ? `Added ${weapon.name} to ${activeBox.name} · slot ${slot}.` : `Gave ${weaponPlan.playerName} a ${weapon.name} in slot ${slot}.`,
+    toast(`${activeBox ? "Added" : "Gave"} ${quantity} × ${weapon.name} to ${weaponPlan.playerName} in slot ${slot}.`,
       { actionLabel: "Undo", action: () => undoBackup(result.backupId), duration: 12000 });
   } catch (error) { toast(messageOf(error), { error: true }); }
   finally { setLoading(false); $("giveConfirm").disabled = false; previewWeapon(); }
@@ -849,14 +873,68 @@ $("modeToggle").addEventListener("click", async () => {
   catch (error) { toast(messageOf(error), { error: true }); }
 });
 
+function setupUpdates({ updatesEnabled, installedVersion }) {
+  if (!updatesEnabled) return;
+  const check = $("checkUpdates"), bar = $("updateBar"), label = $("updateText");
+  const action = $("updateAction"), later = $("updateLater");
+  check.hidden = false;
+  check.title = `Installed version ${installedVersion}`;
+  later.onclick = () => { bar.hidden = true; };
+  api.onUpdateProgress(percent => {
+    label.textContent = percent === 100 ? "Verifying installer…" : `Downloading update · ${percent}%`;
+  });
+  async function run(step, silent = false) {
+    check.disabled = true;
+    action.hidden = true;
+    later.hidden = true;
+    if (!silent) {
+      bar.hidden = false;
+      bar.scrollIntoView({ block: "center" });
+      label.textContent = { check: "Checking GitHub…", download: "Starting download…", install: "Opening Setup…" }[step];
+    }
+    if (step === "install") setLoading(true, "Preparing Windows Setup…", "Checking the downloaded installer.");
+    try {
+      const update = await api.updateAction(step);
+      if (!update) {
+        label.textContent = `Enchant Bedrock ${installedVersion} is up to date.`;
+        later.textContent = "Dismiss";
+        return;
+      }
+      label.textContent = update.ready ? `Version ${update.version} is verified and ready.` :
+        `Enchant Bedrock ${update.version} is available. You have ${installedVersion}.`;
+      action.textContent = update.ready ? "Install update" : `Download (${Math.ceil(update.size / 1048576)} MB)`;
+      action.onclick = () => run(update.ready ? "install" : "download");
+      action.hidden = bar.hidden = false;
+      later.textContent = "Later";
+    } catch {
+      if (!silent) {
+        label.textContent = step === "check" ? "Could not check GitHub. You can keep editing offline." :
+          "Update failed. Check your connection and try again.";
+        action.textContent = "Try again";
+        action.onclick = () => run("check");
+        action.hidden = false;
+        later.textContent = "Dismiss";
+      }
+    } finally {
+      if (step === "install") setLoading(false);
+      later.hidden = check.disabled = false;
+    }
+  }
+  check.onclick = () => run("check");
+  run("check", true);
+}
+
 (async function bootstrap() {
   setLoading(true, "Finding your worlds...", "This only looks at files on this computer.");
   try {
     const data = await api.bootstrap();
+    setupUpdates(data);
     state.worlds = data.worlds;
     state.enchantments = data.enchantments;
     state.presets = data.presets;
     state.weapons = data.weapons;
+    state.armor = data.armor;
+    state.arrows = data.arrows;
     state.guidedMode = data.preferences.guidedMode;
     applyMode();
     renderWorlds();

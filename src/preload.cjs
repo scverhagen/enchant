@@ -2,6 +2,8 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("enchantAPI", Object.freeze({
   bootstrap: () => ipcRenderer.invoke("app:bootstrap"),
+  updateAction: action => ipcRenderer.invoke("updates:action", action),
+  onUpdateProgress: callback => { ipcRenderer.on("updates:progress", (_event, percent) => callback(percent)); },
   scanStorage: worldId => ipcRenderer.invoke("storage:scan", worldId),
   onStorageProgress: callback => { ipcRenderer.on("storage:progress", (_event, value) => callback(value)); },
   editStorage: request => ipcRenderer.invoke("storage:edit", request),
